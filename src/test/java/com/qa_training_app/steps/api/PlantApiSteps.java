@@ -1,0 +1,122 @@
+package com.qa_training_app.steps.api;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.microsoft.playwright.APIResponse;
+import com.qa_training_app.api.CategoryApi;
+import com.qa_training_app.api.PlantApi;
+import com.qa_training_app.utils.Check;
+import com.qa_training_app.utils.Json;
+import com.qa_training_app.utils.TestContext;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** The Java code behind features/api/plants.feature (M2 - Plant Management). */
+public class PlantApiSteps {
+
+    private final TestContext context;
+    private final Map<String, Long> categoryIds = new HashMap<>();
+    private APIResponse response;
+
+    public PlantApiSteps(TestContext context) {
+        this.context = context;
+    }
+
+    // Created on each use, because the login step replaces context.request
+    private PlantApi plantApi() {
+        return new PlantApi(context.request);
+    }
+
+    private CategoryApi categoryApi() {
+        return new CategoryApi(context.request);
+    }
+
+    @Given("the sub-category {string} under {string} exists")
+    public void subCategoryExists(String sub, String main) {
+        for (JsonElement item : Json.body(categoryApi().subCategories()).getAsJsonArray("data")) {
+            JsonObject category = item.getAsJsonObject();
+            if (sub.equalsIgnoreCase(category.get("name").getAsString())
+                    && main.equalsIgnoreCase(category.get("parentName").getAsString())) {
+                categoryIds.put(sub, category.get("id").getAsLong());
+                return;
+            }
+        }
+        APIResponse created = categoryApi().create(sub, mainCategoryId(main));
+        Check.areEqual(201, created.status(), "Creating the sub-category " + sub);
+        categoryIds.put(sub, Json.body(created).getAsJsonObject("data").get("id").getAsLong());
+    }
+
+    private long mainCategoryId(String main) {
+        for (JsonElement item : Json.body(categoryApi().mainCategories()).getAsJsonArray("data")) {
+            JsonObject category = item.getAsJsonObject();
+            if (main.equalsIgnoreCase(category.get("name").getAsString())) {
+                return category.get("id").getAsLong();
+            }
+        }
+        APIResponse created = categoryApi().create(main, null);
+        Check.areEqual(201, created.status(), "Creating the main category " + main);
+        return Json.body(created).getAsJsonObject("data").get("id").getAsLong();
+    }
+
+    @Given("no plant named {string} exists")
+    public void noPlantNamed(String name) {
+        JsonObject page = Json.body(plantApi().search(name)).getAsJsonObject("data");
+        for (JsonElement item : page.getAsJsonArray("content")) {
+            JsonObject plant = item.getAsJsonObject();
+            if (name.equalsIgnoreCase(plant.get("name").getAsString())) {
+                APIResponse deleted = plantApi().delete(plant.get("id").getAsLong());
+                Check.areEqual(200, deleted.status(), "Removing the existing plant " + name);
+            }
+        }
+    }
+
+    @When("I create a plant named {string} in {string} with price {string} and quantity {string}")
+    public void createPlant(String name, String category, String price, String quantity) {
+        Check.isTrue(categoryIds.containsKey(category), "Set up the category first: " + category);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", name);
+        body.put("categoryId", categoryIds.get(category));
+        body.put("price", toJsonValue(price));
+        body.put("quantity", toJsonValue(quantity));
+        response = plantApi().create(body);
+    }
+
+    /** "12.5" is sent as a number and "abc" as text, so invalid values can be tested too. */
+    private static Object toJsonValue(String value) {
+        try {
+            return new BigDecimal(value);
+        } catch (NumberFormatException e) {
+            return value;
+        }
+    }
+
+    @Then("the plant request returns status {int}")
+    public void checkStatus(int expected) {
+        Check.areEqual(expected, response.status(), "Status code");
+    }
+
+    @Then("the plant response message is {string}")
+    public void checkMessage(String expected) {
+        Check.areEqual(expected, Json.body(response).get("message").getAsString(), "Message");
+    }
+
+    @Then("the saved plant has name {string}, category {string}, price {string} and quantity {int}")
+    public void checkSavedPlant(String name, String category, String price, int quantity) {
+        long id = Json.body(response).getAsJsonObject("data").get("id").getAsLong();
+        APIResponse saved = plantApi().get(id);
+        Check.areEqual(200, saved.status(), "Status of GET /api/admin/plants/" + id);
+
+        JsonObject plant = Json.body(saved).getAsJsonObject("data");
+        Check.areEqual(name, plant.get("name").getAsString(), "Name");
+        Check.areEqual(category, plant.get("categoryName").getAsString(), "Category");
+        Check.isTrue(new BigDecimal(price).compareTo(plant.get("price").getAsBigDecimal()) == 0,
+                "Price: expected <" + price + "> but was <" + plant.get("price") + ">");
+        Check.areEqual(quantity, plant.get("quantity").getAsInt(), "Quantity");
+    }
+}
