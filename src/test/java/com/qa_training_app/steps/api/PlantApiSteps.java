@@ -119,4 +119,34 @@ public class PlantApiSteps {
                 "Price: expected <" + price + "> but was <" + plant.get("price") + ">");
         Check.areEqual(quantity, plant.get("quantity").getAsInt(), "Quantity");
     }
+
+        @Then("the plant response is marked as not successful")
+    public void checkNotSuccessful() {
+        Check.areEqual(false, Json.body(response).get("success").getAsBoolean(), "success");
+    }
+
+    @Then("the plant error for {string} is {string}")
+    public void checkFieldError(String field, String expected) {
+        JsonObject errors = Json.body(response).getAsJsonObject("errors");
+        Check.isTrue(errors != null && errors.has(field),
+                "No error was returned for " + field + ". Response: " + response.text());
+        Check.areEqual(expected, errors.get(field).getAsString(), "Error for " + field);
+    }
+
+    @Then("no other plant field has an error")
+    public void checkOnlyOneError() {
+        JsonObject errors = Json.body(response).getAsJsonObject("errors");
+        Check.isTrue(errors != null, "No errors were returned. Response: " + response.text());
+        Check.areEqual(1, errors.size(), "Number of field errors " + errors);
+    }
+
+    @Then("no plant named {string} was saved")
+    public void checkNotSaved(String name) {
+        JsonObject page = Json.body(plantApi().search(name)).getAsJsonObject("data");
+        for (JsonElement item : page.getAsJsonArray("content")) {
+            String saved = item.getAsJsonObject().get("name").getAsString();
+            Check.isTrue(!name.equalsIgnoreCase(saved),
+                    "The plant was saved although the request should be rejected: " + name);
+        }
+    }
 }
