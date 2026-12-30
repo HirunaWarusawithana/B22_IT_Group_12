@@ -1,5 +1,8 @@
 package com.qa_training_app.steps.api;
 
+import com.qa_training_app.api.SaleApi;
+import java.util.ArrayList;
+import java.util.List;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.APIResponse;
@@ -22,6 +25,7 @@ public class PlantApiSteps {
 
     private final TestContext context;
     private final Map<String, Long> categoryIds = new HashMap<>();
+    private final Map<String, Long> plantIds = new HashMap<>();
     private APIResponse response;
 
     public PlantApiSteps(TestContext context) {
@@ -185,5 +189,122 @@ public class PlantApiSteps {
                     "Error for " + error.getKey());
         }
         Check.areEqual(expected.size(), errors.size(), "Number of field errors " + errors);
+    }
+
+        /** Finds a plant by its exact name (any letter case). Returns null if there is none. */
+    private JsonObject findPlant(String name) {
+        JsonObject page = Json.body(plantApi().search(name)).getAsJsonObject("data");
+        for (JsonElement item : page.getAsJsonArray("content")) {
+            JsonObject plant = item.getAsJsonObject();
+            if (name.equalsIgnoreCase(plant.get("name").getAsString())) {
+                return plant;
+            }
+        }
+        return null;
+    }
+
+    @Given("a plant named {string} exists in {string} under {string}")
+    public void plantExists(String name, String sub, String main) {
+        subCategoryExists(sub, main);
+        JsonObject existing = findPlant(name);
+        if (existing != null) {
+            plantIds.put(name, existing.get("id").getAsLong());
+            return;
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", name);
+        body.put("categoryId", categoryIds.get(sub));
+        body.put("price", new BigDecimal("10.00"));
+        body.put("quantity", 20);
+        APIResponse created = plantApi().create(body);
+        Check.areEqual(201, created.status(), "Creating the plant " + name);
+        plantIds.put(name, Json.body(created).getAsJsonObject("data").get("id").getAsLong());
+    }
+
+    @Given("the plant {string} has been sold once")
+    public void plantHasBeenSold(String name) {
+        APIResponse sale = new SaleApi(context.request).create(plantIds.get(name), 1);
+        Check.areEqual(201, sale.status(), "Selling one " + name + ". Response: " + sale.text());
+    }
+
+    @When("I update the plant {string} with name {string}, category {string}, price {string} and quantity {string}")
+    public void updatePlant(String plant, String name, String category, String price, String quantity) {
+        Check.isTrue(plantIds.containsKey(plant), "Set up the plant first: " + plant);
+        Check.isTrue(categoryIds.containsKey(category), "Set up the category first: " + category);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", name);
+        body.put("categoryId", categoryIds.get(category));
+        body.put("price", toJsonValue(price));
+        body.put("quantity", toJsonValue(quantity));
+        response = plantApi().update(plantIds.get(plant), body);
+    }
+
+    @When("I delete the plant {string}")
+    public void deletePlant(String name) {
+        Check.isTrue(plantIds.containsKey(name), "Set up the plant first: " + name);
+        response = plantApi().delete(plantIds.get(name));
+    }
+
+    @When("I list the plants of the main category {string}")
+    public void listByMainCategory(String main) {
+        Check.isTrue(categoryIds.containsKey(main), "Set up the category first: " + main);
+        response = plantApi().listByCategory(categoryIds.get(main));
+    }
+
+    private List<JsonObject> listedPlants() {
+        List<JsonObject> plants = new ArrayList<>();
+        for (JsonElement item : Json.body(response).getAsJsonObject("data").getAsJsonArray("content")) {
+            plants.add(item.getAsJsonObject());
+        }
+        return plants;
+    }
+
+    private List<String> listedNames() {
+        List<String> names = new ArrayList<>();
+        for (JsonObject plant : listedPlants()) {
+            names.add(plant.get("name").getAsString());
+        }
+        return names;
+    }
+
+    @Then("every listed plant belongs to the main category {string}")
+    public void checkAllInMainCategory(String main) {
+        for (JsonObject plant : listedPlants()) {
+            Check.areEqual(main, plant.get("parentCategoryName").getAsString(),
+                    "Main category of " + plant.get("name").getAsString());
+        }
+    }
+
+    @Then("the listed plants include {string}")
+    public void checkListed(String name) {
+        Check.isTrue(listedNames().contains(name), name + " is missing from " + listedNames());
+    }
+
+    @Then("the listed plants do not include {string}")
+    public void checkNotListed(String name) {
+        Check.isTrue(!listedNames().contains(name), name + " should not be in " + listedNames());
+    }
+
+    @Then("the listed plants are sorted by name")
+    public void checkSortedByName() {
+        List<String> names = listedNames();
+        List<String> sorted = new ArrayList<>(names);
+        sorted.sort(String.CASE_INSENSITIVE_ORDER);
+        Check.areEqual(sorted, names, "Order of the plants");
+    }
+
+    @Then("the plant {string} still exists with the name {string}")
+    public void checkStillExists(String plant, String name) {
+        APIResponse saved = plantApi().get(plantIds.get(plant));
+        Check.areEqual(200, saved.status(), "Status of GET for " + plant);
+        Check.areEqual(name, Json.body(saved).getAsJsonObject("data").get("name").getAsString(), "Name");
+    }
+
+    @Then("the plant {string} is still in the category {string}")
+    public void checkStillInCategory(String plant, String category) {
+        APIResponse saved = plantApi().get(plantIds.get(plant));
+        Check.areEqual(200, saved.status(), "Status of GET for " + plant);
+        Check.areEqual(category,
+                Json.body(saved).getAsJsonObject("data").get("categoryName").getAsString(), "Category");
     }
 }

@@ -115,3 +115,68 @@ Feature: Plant management API (M2)
         | categoryId | Category is required   |
         | price      | Price is required      |
         | quantity   | Quantity is required   |
+
+    @M2-API-13
+    Scenario: Filtering by a main category returns the plants of all its sub-categories
+        Given a plant named "Aloe Vera" exists in "Succulent" under "Indoor"
+        And a plant named "Boston Fern" exists in "Ferns" under "Indoor"
+        And a plant named "Basil" exists in "Herbs" under "Outdoor"
+        And the main category "Indoor" exists
+        When I list the plants of the main category "Indoor"
+        Then the plant request returns status 200
+        And the plant response message is "Plants retrieved successfully"
+        And every listed plant belongs to the main category "Indoor"
+        And the listed plants include "Aloe Vera"
+        And the listed plants include "Boston Fern"
+        And the listed plants do not include "Basil"
+        And the listed plants are sorted by name
+
+    @M2-API-14
+    Scenario: A plant cannot be created with an existing name in a different letter case
+        Given a plant named "Aloe Vera" exists in "Succulent" under "Indoor"
+        And the sub-category "Ferns" under "Indoor" exists
+        When I create a plant named "aloe vera" in "Ferns" with price "9" and quantity "4"
+        Then the plant request returns status 409
+        And the plant response is marked as not successful
+        And the plant response message is "Validation failed"
+        And the plant error for "name" is "Plant name already exists"
+
+    @M2-API-15
+    Scenario: The admin can update a plant and keep its current name
+        Given a plant named "Aloe Vera" exists in "Succulent" under "Indoor"
+        When I update the plant "Aloe Vera" with name "Aloe Vera", category "Succulent", price "13.75" and quantity "25"
+        Then the plant request returns status 200
+        And the plant response message is "Plant updated successfully"
+        And the saved plant has name "Aloe Vera", category "Succulent", price "13.75" and quantity 25
+
+    @M2-API-16
+    Scenario: A plant that has sales records cannot be deleted
+        Given a plant named "Aloe Vera" exists in "Succulent" under "Indoor"
+        And the plant "Aloe Vera" has been sold once
+        When I delete the plant "Aloe Vera"
+        Then the plant request returns status 409
+        And the plant response is marked as not successful
+        And the plant response message is "Plant cannot be deleted because it has sales records."
+        And the plant "Aloe Vera" still exists with the name "Aloe Vera"
+
+    @M2-API-17
+    Scenario: A plant cannot be renamed to another plant's name in a different letter case
+        Given a plant named "Basil" exists in "Herbs" under "Outdoor"
+        And a plant named "Mint" exists in "Herbs" under "Outdoor"
+        When I update the plant "Basil" with name "MINT", category "Herbs", price "4.75" and quantity "5"
+        Then the plant request returns status 409
+        And the plant response is marked as not successful
+        And the plant response message is "Validation failed"
+        And the plant error for "name" is "Plant name already exists"
+        And the plant "Basil" still exists with the name "Basil"
+
+    @M2-API-18
+    Scenario: An existing plant cannot be moved to a main category
+        Given a plant named "Mint" exists in "Herbs" under "Outdoor"
+        And the main category "Outdoor" exists
+        When I update the plant "Mint" with name "Mint", category "Outdoor", price "3.20" and quantity "4"
+        Then the plant request returns status 400
+        And the plant response is marked as not successful
+        And the plant response message is "Validation failed"
+        And the plant error for "categoryId" is "Category must be a sub-category"
+        And the plant "Mint" is still in the category "Herbs"

@@ -34,4 +34,14 @@ public class PlantApi {
     public APIResponse delete(long id) {
         return request.delete(PATH + "/" + id);
     }
+
+        public APIResponse update(long id, Map<String, Object> body) {
+        return request.put(PATH + "/" + id, RequestOptions.create().setData(body));
+    }
+
+    public APIResponse listByCategory(long categoryId) {
+        return request.get(PATH, RequestOptions.create()
+                .setQueryParam("categoryId", (int) categoryId)
+                .setQueryParam("size", 100));
+    }
 }
