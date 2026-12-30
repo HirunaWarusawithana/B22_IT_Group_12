@@ -149,4 +149,41 @@ public class PlantApiSteps {
                     "The plant was saved although the request should be rejected: " + name);
         }
     }
+        @Given("the main category {string} exists")
+    public void mainCategoryExists(String main) {
+        categoryIds.put(main, mainCategoryId(main));
+    }
+
+    @When("I create a plant named {string} with category ID {long}, price {string} and quantity {string}")
+    public void createPlantWithCategoryId(String name, long categoryId, String price, String quantity) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", name);
+        body.put("categoryId", categoryId);
+        body.put("price", toJsonValue(price));
+        body.put("quantity", toJsonValue(quantity));
+        response = plantApi().create(body);
+    }
+
+    @When("I create a plant with an empty request body")
+    public void createPlantWithEmptyBody() {
+        response = plantApi().create(new HashMap<>());
+    }
+
+    @Then("the saved plant is marked as low stock")
+    public void checkLowStock() {
+        JsonObject plant = Json.body(response).getAsJsonObject("data");
+        Check.areEqual(true, plant.get("lowStock").getAsBoolean(), "lowStock");
+    }
+
+    @Then("the plant errors are:")
+    public void checkAllErrors(Map<String, String> expected) {
+        JsonObject errors = Json.body(response).getAsJsonObject("errors");
+        Check.isTrue(errors != null, "No errors were returned. Response: " + response.text());
+        for (Map.Entry<String, String> error : expected.entrySet()) {
+            Check.isTrue(errors.has(error.getKey()), "No error was returned for " + error.getKey());
+            Check.areEqual(error.getValue(), errors.get(error.getKey()).getAsString(),
+                    "Error for " + error.getKey());
+        }
+        Check.areEqual(expected.size(), errors.size(), "Number of field errors " + errors);
+    }
 }

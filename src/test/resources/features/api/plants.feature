@@ -73,3 +73,45 @@ Feature: Plant management API (M2)
     Examples: Name of 26 characters
       | name                       | sub-category | main    | price | quantity | field | error                                          |
       | Abcdefghijklmnopqrstuvwxyz | Herbs        | Outdoor | 5     | 5        | name  | Plant name must be between 3 and 25 characters |
+
+    @M2-API-09
+    Scenario: A plant can be created with a quantity of 0 and is marked as low stock
+        Given the sub-category "Herbs" under "Outdoor" exists
+        And no plant named "Lavender" exists
+        When I create a plant named "Lavender" in "Herbs" with price "6" and quantity "0"
+        Then the plant request returns status 201
+        And the plant response message is "Plant created successfully"
+        And the saved plant is marked as low stock
+        And the saved plant has name "Lavender", category "Herbs", price "6.00" and quantity 0
+
+    @M2-API-10
+    Scenario: A plant cannot be assigned to a main category
+        Given the main category "Outdoor" exists
+        And no plant named "Oak Sapling" exists
+        When I create a plant named "Oak Sapling" in "Outdoor" with price "30" and quantity "2"
+        Then the plant request returns status 400
+        And the plant response is marked as not successful
+        And the plant response message is "Validation failed"
+        And the plant error for "categoryId" is "Category must be a sub-category"
+        And no plant named "Oak Sapling" was saved
+
+    @M2-API-11
+    Scenario: A plant cannot be created with a category ID that does not exist
+        Given no plant named "Cedar" exists
+        When I create a plant named "Cedar" with category ID 99999, price "30" and quantity "2"
+        Then the plant request returns status 400
+        And the plant response is marked as not successful
+        And the plant response message is "Validation failed"
+        And the plant error for "categoryId" is "Category not found"
+        And no plant named "Cedar" was saved
+
+    @M2-API-12
+    Scenario: An empty request body returns one required-field message for each field
+        When I create a plant with an empty request body
+        Then the plant request returns status 400
+        And the plant response message is "Validation failed"
+        And the plant errors are:
+        | name       | Plant name is required |
+        | categoryId | Category is required   |
+        | price      | Price is required      |
+        | quantity   | Quantity is required   |
