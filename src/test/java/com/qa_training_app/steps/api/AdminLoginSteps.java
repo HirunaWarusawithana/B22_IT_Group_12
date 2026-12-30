@@ -20,8 +20,13 @@ public class AdminLoginSteps {
         this.context = context;
     }
 
-    @Given("the admin is logged in through the API")
+        @Given("the admin is logged in through the API")
     public void logInAsAdmin() {
+        // UI scenarios have no API connection yet, so open one for the setup steps
+        if (context.request == null) {
+            context.request = context.playwright.request()
+                    .newContext(new APIRequest.NewContextOptions().setBaseURL(Config.baseUrl()));
+        }
         APIResponse response = new AdminAuthApi(context.request)
                 .login(Config.adminUsername(), Config.adminPassword());
         Check.areEqual(200, response.status(), "Admin login status");

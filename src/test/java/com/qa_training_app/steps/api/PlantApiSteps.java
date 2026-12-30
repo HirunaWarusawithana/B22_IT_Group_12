@@ -307,4 +307,18 @@ public class PlantApiSteps {
         Check.areEqual(category,
                 Json.body(saved).getAsJsonObject("data").get("categoryName").getAsString(), "Category");
     }
+
+        @Given("the plant {string} has price {string} and quantity {string}")
+    public void setPriceAndQuantity(String name, String price, String quantity) {
+        Check.isTrue(plantIds.containsKey(name), "Set up the plant first: " + name);
+        long id = plantIds.get(name);
+        JsonObject plant = Json.body(plantApi().get(id)).getAsJsonObject("data");
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", plant.get("name").getAsString());
+        body.put("categoryId", plant.get("categoryId").getAsLong());
+        body.put("price", toJsonValue(price));
+        body.put("quantity", toJsonValue(quantity));
+        APIResponse updated = plantApi().update(id, body);
+        Check.areEqual(200, updated.status(), "Setting the price and quantity of " + name);
+    }
 }
