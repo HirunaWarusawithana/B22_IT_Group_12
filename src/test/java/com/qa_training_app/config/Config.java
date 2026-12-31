@@ -46,4 +46,12 @@ public final class Config {
             throw new UncheckedIOException(e);
         }
     }
+
+    public static String requiredEnvironmentVariable(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Set the " + name + " environment variable before running this test.");
+        }
+        return value;
+    }
 }
