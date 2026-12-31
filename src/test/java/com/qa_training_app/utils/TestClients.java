@@ -15,6 +15,7 @@ import java.util.Map;
 public class TestClients {
 
     private final TestContext context;
+    private final Map<String, String> usernames = new HashMap<>();
     private final Map<String, String> tokens = new HashMap<>();
     private final Map<String, APIRequestContext> requests = new HashMap<>();
 
@@ -35,8 +36,15 @@ public class TestClients {
         APIResponse login = new ClientAuthApi(noToken).login(username, password);
         Check.areEqual(200, login.status(), "Login status of " + name);
         String token = Json.body(login).getAsJsonObject("data").get("token").getAsString();
+        usernames.put(name, username);
         tokens.put(name, token);
         requests.put(name, open(context.playwright, authorization(token)));
+    }
+
+    /** The username to log in with. The password is the one in config.properties. */
+    public String usernameOf(String name) {
+        Check.isTrue(usernames.containsKey(name), "Create the Client first: " + name);
+        return usernames.get(name);
     }
 
     /** Sends requests as this Client. */

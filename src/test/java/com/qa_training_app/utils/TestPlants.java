@@ -52,6 +52,21 @@ public class TestPlants {
         return ids.get(name);
     }
 
+    public int stockOf(String name) {
+        return plant(name).get("quantity").getAsInt();
+    }
+
+    /** The price that the Admin sees now. */
+    public BigDecimal priceOf(String name) {
+        return plant(name).get("price").getAsBigDecimal();
+    }
+
+    private JsonObject plant(String name) {
+        APIResponse plant = new PlantApi(admin()).get(idOf(name));
+        Check.areEqual(200, plant.status(), "Plant status");
+        return Json.body(plant).getAsJsonObject("data");
+    }
+
     /** The number of sales in the Admin Sales list. */
     public int countSales() {
         APIResponse sales = new SalesApi(admin()).newestSales(1);
