@@ -6,7 +6,7 @@ import com.microsoft.playwright.options.RequestOptions;
 
 import java.util.Map;
 
-/** The Client login endpoint. */
+/** The Client login endpoint. Used to get a token for the purchase requests. */
 public class ClientAuthApi {
 
     private final APIRequestContext request;

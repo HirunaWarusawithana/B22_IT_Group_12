@@ -1,17 +1,16 @@
 package com.qa_training_app.steps.api;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.microsoft.playwright.APIResponse;
 import com.qa_training_app.api.HealthApi;
 import com.qa_training_app.utils.Check;
+import com.qa_training_app.utils.Json;
 import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
 public class HealthSteps {
-
-    private final TestContext context;
+private final TestContext context;
     private APIResponse response;
 
     public HealthSteps(TestContext context) {
@@ -26,18 +25,16 @@ public class HealthSteps {
     @Then("the health response has status {int} and the message {string}")
     public void checkResponse(int status, String message) {
         Check.areEqual(status, response.status(), "Status code");
-        Check.areEqual(true, body().get("success").getAsBoolean(), "Success");
-        Check.areEqual(message, body().get("message").getAsString(), "Message");
+        Check.areEqual(true, Json.body(response).get("success").getAsBoolean(), "Success");
+        Check.areEqual(message, Json.body(response).get("message").getAsString(), "Message");
     }
 
     @Then("the application status is {string} and the database status is {string}")
     public void checkStatuses(String application, String database) {
-        JsonObject data = body().getAsJsonObject("data");
+
+        JsonObject data = Json.body(response).getAsJsonObject("data");
         Check.areEqual(application, data.get("status").getAsString(), "Application status");
         Check.areEqual(database, data.get("database").getAsString(), "Database status");
     }
 
-    private JsonObject body() {
-        return JsonParser.parseString(response.text()).getAsJsonObject();
-    }
 }

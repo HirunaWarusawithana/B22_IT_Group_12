@@ -29,6 +29,10 @@ public final class Config {
         return Integer.parseInt(get("timeout.seconds"));
     }
 
+    public static String adminUsername() { return get("admin.username"); }
+
+    public static String adminPassword() { return get("admin.password");}
+
     /** A value typed in the command line, such as -Dheadless=true, wins over the file. */
     private static String get(String key) {
         String value = System.getProperty(key, FILE.getProperty(key));

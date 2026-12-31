@@ -1,11 +1,11 @@
 package com.qa_training_app.steps.api;
 
-import com.google.gson.JsonParser;
 import com.microsoft.playwright.APIRequest;
 import com.microsoft.playwright.APIResponse;
 import com.qa_training_app.api.ClientAuthApi;
 import com.qa_training_app.config.Config;
 import com.qa_training_app.utils.Check;
+import com.qa_training_app.utils.Json;
 import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.en.Given;
 
@@ -25,8 +25,7 @@ public class ClientLoginSteps {
         APIResponse response = new ClientAuthApi(context.request)
                 .login(Config.clientUsername(), Config.clientPassword());
         Check.areEqual(200, response.status(), "Client login status");
-        String token = JsonParser.parseString(response.text()).getAsJsonObject()
-                .getAsJsonObject("data").get("token").getAsString();
+        String token = Json.body(response).getAsJsonObject("data").get("token").getAsString();
 
         // From now on, every request in this scenario sends the Client token
         context.request = context.playwright.request().newContext(new APIRequest.NewContextOptions()

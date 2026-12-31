@@ -1,10 +1,10 @@
 package com.qa_training_app.steps.api;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.microsoft.playwright.APIResponse;
 import com.qa_training_app.api.ClientAccountApi;
 import com.qa_training_app.utils.Check;
+import com.qa_training_app.utils.Json;
 import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -29,12 +29,12 @@ public class ClientAccountSteps {
     @Then("the account response has status {int}")
     public void checkStatus(int status) {
         Check.areEqual(status, response.status(), "Status code");
-        Check.areEqual(true, body().get("success").getAsBoolean(), "Success");
+        Check.areEqual(true, Json.body(response).get("success").getAsBoolean(), "Success");
     }
 
     @Then("the account details are:")
     public void checkDetails(Map<String, String> expected) {
-        JsonObject data = body().getAsJsonObject("data");
+        JsonObject data = Json.body(response).getAsJsonObject("data");
         for (Map.Entry<String, String> field : expected.entrySet()) {
             Check.isTrue(data.has(field.getKey()), "Missing field: " + field.getKey());
             Check.areEqual(field.getValue(), data.get(field.getKey()).getAsString(), field.getKey());
@@ -43,14 +43,10 @@ public class ClientAccountSteps {
 
     @Then("the account response contains no password data")
     public void checkNoPassword() {
-        for (String field : body().getAsJsonObject("data").keySet()) {
+        for (String field : Json.body(response).getAsJsonObject("data").keySet()) {
             Check.isTrue(!field.toLowerCase().contains("password"), "Password field returned: " + field);
         }
         // Spring usually stores passwords as BCrypt hashes, which start with $2
         Check.isTrue(!response.text().contains("$2"), "The response contains a password hash");
-    }
-
-    private JsonObject body() {
-        return JsonParser.parseString(response.text()).getAsJsonObject();
     }
 }
