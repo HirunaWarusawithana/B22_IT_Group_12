@@ -11,6 +11,14 @@ import io.cucumber.java.en.When;
 /** The Java code behind register.feature. */
 public class RegisterSteps {
 
+    private static final String VALID_NAME = "John Perera";
+    private static final String VALID_PASSWORD = "Secret@123";
+    private static final String SUCCESS_MESSAGE = "Registration successful. Please log in.";
+
+    // Cucumber creates this class again for every scenario, so each one gets a new username
+    private final String username = "john_" + System.currentTimeMillis();
+    private final String email = username + "@example.com";
+
     private final TestContext context;
     private RegisterPage registerPage;
     private LoginPage loginPage;
@@ -22,20 +30,27 @@ public class RegisterSteps {
     @Given("I am on the register page")
     public void openRegisterPage() {
         registerPage = new RegisterPage(context.page);
+        loginPage = new LoginPage(context.page);
         registerPage.open();
+    }
+
+    @When("I register with valid details")
+    public void registerWithValidDetails() {
+        fillValidDetails();
+        registerPage.submit();
+    }
+
+    @When("I register with valid details, but with {string} as {string}")
+    public void registerWithOneChange(String fieldName, String value) {
+        fillValidDetails();
+        registerPage.fillField(fieldName, value);
+        registerPage.submit();
     }
 
     @Then("all registration fields are shown and both passwords are masked")
     public void checkFields() {
         Check.isTrue(registerPage.showsAllFields(), "A registration field is missing");
         Check.isTrue(registerPage.masksBothPasswords(), "A password field does not hide its text");
-    }
-
-    @When("I register as {string} with a new username and password {string}")
-    public void register(String fullName, String password) {
-        String username = "john_" + System.currentTimeMillis(); // different on every run
-        registerPage.register(fullName, username + "@example.com", username, password, password);
-        loginPage = new LoginPage(context.page);
     }
 
     @Then("I am sent to {string}")
@@ -52,5 +67,25 @@ public class RegisterSteps {
     public void checkHeader(String first, String second) {
         Check.isTrue(loginPage.headerShows(first), "Not in the header: " + first);
         Check.isTrue(loginPage.headerShows(second), "Not in the header: " + second);
+    }
+
+    @Then("the error {string} is shown in red below {string}")
+    public void checkError(String text, String fieldName) {
+        Check.isTrue(registerPage.showsError(text), "Error not shown: " + text);
+        Check.isTrue(registerPage.errorIsBelow(text, fieldName), "The error is not below " + fieldName);
+        Check.isTrue(registerPage.errorIsRed(text), "The error is not red");
+    }
+
+    /** The same username can only be registered now if the first attempt saved nothing. */
+    @Then("no account was created")
+    public void checkNoAccount() {
+        registerPage.open();
+        registerWithValidDetails();
+        Check.isTrue(loginPage.showsMessage(SUCCESS_MESSAGE),
+                "Could not register afterwards, so an account may have been created: " + username);
+    }
+
+    private void fillValidDetails() {
+        registerPage.fillForm(VALID_NAME, email, username, VALID_PASSWORD, VALID_PASSWORD);
     }
 }
