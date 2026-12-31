@@ -15,3 +15,27 @@ Maven panel > Lifecycle > test, or: mvn test
 
 Run "clean" first if you deleted or renamed a feature file.
 The report is in target/cucumber-report.html.
+
+## M3 tests: Sales Management and Sell Plant (224179H)
+
+**One extra setup step:** copy `local.properties.example`, name the copy `local.properties`, and fill in the
+Admin and Client passwords (Deployment Guide, section 4.2). Git ignores this file.
+
+The application jar needs Java 21 or newer, so run these tests with JDK 21.
+
+| Command | What it runs |
+|---|---|
+| `mvn test "-Dcucumber.filter.tags=@M3"` | All 33 M3 tests |
+| `mvn test "-Dcucumber.filter.tags=@M3 and not @known-bug"` | The tests that must pass |
+| `mvn test "-Dcucumber.filter.tags=@M3-UI-07"` | One test, by its ID |
+
+These tests fail on purpose, because they check reported bugs:
+
+| Test | Bug | What is wrong |
+|---|---|---|
+| M3-API-16 | M3-BUG-001 | A Client purchase does not reduce the stock |
+| M3-UI-16 | M3-BUG-003 | A plant with quantity 5 has a "Low" badge |
+| M3-UI-17 | M3-BUG-004 | A wrong date in the address shows an error instead of the default list |
+
+Each test sets the price and quantity of the plants it needs and deletes the sales it made.
+Do not use the application by hand while these tests run, because new sales would be deleted too.

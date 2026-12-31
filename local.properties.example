@@ -1,0 +1,6 @@
+# Copy this file, name the copy local.properties, and fill in the passwords.
+# local.properties is in .gitignore, so it never reaches Git.
+# The default passwords are in section 4.2 of the Deployment Guide.
+
+admin.password=
+client.password=
