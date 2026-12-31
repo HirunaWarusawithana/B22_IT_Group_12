@@ -4,14 +4,13 @@ import com.microsoft.playwright.APIRequest;
 import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Page;
-import com.qa_training_app.api.AdminAuthApi;
 import com.qa_training_app.api.ClientAuthApi;
 import com.qa_training_app.config.Config;
 import com.qa_training_app.config.SalesConfig;
+import com.qa_training_app.steps.api.AdminLoginSteps;
 import io.cucumber.java.Scenario;
 
 import java.util.Map;
-import java.util.function.Function;
 
 /**
  * What the M3 sales hooks and steps of one scenario share. The browser and Playwright come from the
@@ -42,11 +41,11 @@ public class SalesContext {
         return shared.page;
     }
 
-    /** API requests as the Admin. Logs in at the first use. */
+    /** API requests as the Admin. Uses the same login as the other Admin tests, at the first use. */
     public APIRequestContext adminRequest() {
         if (adminRequest == null) {
-            adminRequest = loggedIn(guest -> new AdminAuthApi(guest)
-                    .login(SalesConfig.adminUsername(), SalesConfig.adminPassword()));
+            new AdminLoginSteps(shared).logInAsAdmin(); // puts the Admin token on the shared request
+            adminRequest = shared.request;
         }
         return adminRequest;
     }
@@ -54,8 +53,15 @@ public class SalesContext {
     /** API requests as the Client. Logs in at the first use. */
     public APIRequestContext clientRequest() {
         if (clientRequest == null) {
-            clientRequest = loggedIn(guest -> new ClientAuthApi(guest)
-                    .login(SalesConfig.clientUsername(), SalesConfig.clientPassword()));
+            APIRequestContext guest = newRequest(Map.of());
+            APIResponse login = new ClientAuthApi(guest)
+                    .login(SalesConfig.clientUsername(), SalesConfig.clientPassword());
+            if (!login.ok()) {
+                throw new IllegalStateException("The Client login failed: " + login.text()
+                        + " Check client.password in local.properties.");
+            }
+            String token = SalesJson.data(login).get("token").getAsString();
+            clientRequest = newRequest(Map.of("Authorization", "Bearer " + token));
         }
         return clientRequest;
     }
@@ -68,18 +74,6 @@ public class SalesContext {
 
     public APIResponse response() {
         return response;
-    }
-
-    private APIRequestContext loggedIn(Function<APIRequestContext, APIResponse> login) {
-        APIRequestContext guest = newRequest(Map.of());
-        APIResponse answer = login.apply(guest);
-        if (!answer.ok()) {
-            throw new IllegalStateException("The login failed: " + answer.text()
-                    + " Check the usernames and the passwords in your settings files.");
-        }
-        String token = SalesJson.data(answer).get("token").getAsString();
-        guest.dispose();
-        return newRequest(Map.of("Authorization", "Bearer " + token));
     }
 
     private APIRequestContext newRequest(Map<String, String> headers) {

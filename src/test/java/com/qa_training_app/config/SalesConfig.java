@@ -7,10 +7,11 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 /**
- * The accounts used by the M3 sales tests. A value is looked for in this order:
- * 1. the command line, for example -Dadmin.password=...
- * 2. local.properties, which holds the passwords and is not in Git
- * 3. sales.properties, which holds the usernames
+ * The Client account that the M3 sales tests buy plants with. The Admin account is in Config.
+ * A value is looked for in this order:
+ * 1. the command line, for example -Dclient.password=...
+ * 2. local.properties, which holds the password and is not in Git
+ * 3. sales.properties, which holds the username
  */
 public final class SalesConfig {
 
@@ -18,14 +19,6 @@ public final class SalesConfig {
     private static final Properties SETTINGS = readFiles();
 
     private SalesConfig() {
-    }
-
-    public static String adminUsername() {
-        return get("admin.username");
-    }
-
-    public static String adminPassword() {
-        return get("admin.password");
     }
 
     public static String clientUsername() {

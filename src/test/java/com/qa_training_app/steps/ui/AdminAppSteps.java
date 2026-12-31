@@ -1,6 +1,6 @@
 package com.qa_training_app.steps.ui;
 
-import com.qa_training_app.config.SalesConfig;
+import com.qa_training_app.config.Config;
 import com.qa_training_app.pages.AdminLoginPage;
 import com.qa_training_app.utils.SalesContext;
 import io.cucumber.java.en.Given;
@@ -17,6 +17,6 @@ public class AdminAppSteps {
     @Given("the Admin is logged in to the Admin App")
     public void logIn() {
         loginPage.open();
-        loginPage.logIn(SalesConfig.adminUsername(), SalesConfig.adminPassword());
+        loginPage.logIn(Config.adminUsername(), Config.adminPassword());
     }
 }

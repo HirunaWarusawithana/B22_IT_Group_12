@@ -19,7 +19,8 @@ The report is in target/cucumber-report.html.
 ## M3 tests: Sales Management and Sell Plant (224179H)
 
 **One extra setup step:** copy `local.properties.example`, name the copy `local.properties`, and fill in the
-Admin and Client passwords (Deployment Guide, section 4.2). Git ignores this file.
+Client password (Deployment Guide, section 4.2). Git ignores this file. The Admin login is in
+`config.properties`.
 
 The application jar needs Java 21 or newer, so run these tests with JDK 21.
 
