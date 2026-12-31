@@ -17,6 +17,10 @@ public final class Config {
         return get("base.url");
     }
 
+    public static String clientUsername() { return get("client.username");}
+
+    public static String clientPassword() { return get("client.password");}
+
     public static boolean headless() {
         return Boolean.parseBoolean(get("headless"));
     }

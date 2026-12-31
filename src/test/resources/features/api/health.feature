@@ -1,4 +1,4 @@
-@api
+@api @M6
 Feature: Health check
 
   @M6-API-15
