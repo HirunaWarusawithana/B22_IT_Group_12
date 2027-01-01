@@ -167,6 +167,19 @@ Feature: Category Management in the Admin App
     Then the category page shows "Category cannot be deleted because it has 1 sub-category."
     And the category list includes "Woody"
 
+  @M1-UI-15
+  Scenario: A visitor is redirected to login
+    When a visitor opens the category list
+    Then the category page path is "/admin/login"
+
+  @M1-UI-16
+  Scenario: Name too long
+    Given the M1 admin is logged in to the Admin App
+    When the admin opens the Add Category page
+    And the admin enters the category name "Houseplants"
+    And the admin saves the category
+    Then the category page shows "Category name must be between 3 and 10 characters"
+
   # Fails because of a known bug: ?page=2abc opens page 2 instead of falling back to page 1.
   @M1-UI-17 @known-bug @M1-BUG-001
   Scenario: Malformed page falls back to page 1
@@ -193,8 +206,3 @@ Feature: Category Management in the Admin App
     When the admin resets the category filters
     Then the category list shows page 1 in ascending ID order
     And the category search box is empty
-
-  @M1-UI-15
-  Scenario: A visitor is redirected to login
-    When a visitor opens the category list
-    Then the category page path is "/admin/login"
