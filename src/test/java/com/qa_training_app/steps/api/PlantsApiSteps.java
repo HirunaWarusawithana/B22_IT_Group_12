@@ -39,7 +39,10 @@ public class PlantsApiSteps {
 
     @Then("the in-stock list does not show {string}")
     public void checkPlantNotShown(String plant) {
-        Check.isTrue(!labels().toString().contains(plant), "The list shows " + plant);
+        for (JsonElement one : plants()) {
+            String name = one.getAsJsonObject().get("name").getAsString();
+            Check.isTrue(!name.equalsIgnoreCase(plant), "The list shows " + plant);
+        }
     }
 
     @Then("every plant in the in-stock list has stock above 0")

@@ -41,6 +41,3 @@ build/
 ###  QA Training App ###
 .idea/
 app/application.yml
-
-# Local secrets: test account passwords
-local.properties
