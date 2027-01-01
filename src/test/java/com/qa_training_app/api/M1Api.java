@@ -7,12 +7,11 @@ import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.RequestOptions;
 import com.qa_training_app.config.Config;
-import com.qa_training_app.config.M1Config;
 
 import java.util.HashMap;
 import java.util.Map;
 
-/** Admin login, category requests and data clean-up for the M1 tests. */
+/** Admin login and category API requests for the M1 tests. */
 public class M1Api {
 
     private static final String CATEGORIES = "/api/admin/categories";
@@ -27,8 +26,7 @@ public class M1Api {
     public static M1Api logIn(Playwright playwright) {
         APIRequestContext anonymous = playwright.request()
                 .newContext(new APIRequest.NewContextOptions().setBaseURL(Config.baseUrl()));
-        APIResponse login = anonymous.post("/api/admin/auth/login", RequestOptions.create().setData(Map.of(
-                "username", M1Config.get("admin.username"), "password", M1Config.get("admin.password"))));
+        APIResponse login = new AdminAuthApi(anonymous).login(Config.adminUsername(), Config.adminPassword());
         if (login.status() != 200) {
             throw new IllegalStateException("Admin login failed: " + login.text());
         }
@@ -39,13 +37,14 @@ public class M1Api {
                 .setExtraHTTPHeaders(Map.of("Authorization", "Bearer " + token))));
     }
 
-    /** resource is "sales", "plants" or "categories". */
-    public APIResponse list(String resource) {
-        return request.get("/api/admin/" + resource, RequestOptions.create().setQueryParam("size", 100));
+    public APIResponse listCategories(int page, int size) {
+        return request.get(CATEGORIES, RequestOptions.create()
+                .setQueryParam("page", page)
+                .setQueryParam("size", size));
     }
 
-    public APIResponse delete(String resource, long id) {
-        return request.delete("/api/admin/" + resource + "/" + id);
+    public APIResponse deleteCategory(long id) {
+        return request.delete(CATEGORIES + "/" + id);
     }
 
     /** parentId is null for a main category. */
