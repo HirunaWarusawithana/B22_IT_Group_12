@@ -27,6 +27,7 @@ public class PlantsPage {
     private final Locator confirmDialog;
     private final Locator confirmMessage;
     private final Locator confirmOk;
+    private final Locator pagination;
 
     public PlantsPage(Page page) {
         this.page = page;
@@ -43,6 +44,7 @@ public class PlantsPage {
         confirmDialog = page.getByTestId("confirm-dialog");
         confirmMessage = page.getByTestId("confirm-message");
         confirmOk = page.getByTestId("confirm-ok");
+        pagination = page.getByTestId("pagination");
     }
 
     /** Waits until the browser is on the Plants list, for example after saving a plant. */
@@ -200,5 +202,25 @@ public class PlantsPage {
     /** Clicks Delete in the prompt and waits for the list to reload. */
     public void confirmDelete() {
         reloadList(confirmOk::click);
+    }
+
+    /** The total from the summary line, for example 17 from "Showing 1–10 of 17 plants". */
+    public int getTotalFromSummary() {
+        waitForList();
+        java.util.regex.Matcher total = Pattern.compile("of (\\d+)").matcher(getSummaryText());
+        if (!total.find()) {
+            throw new IllegalStateException("No total in the summary line: " + getSummaryText());
+        }
+        return Integer.parseInt(total.group(1));
+    }
+
+    /** Clicks Next below the list. Returns false when there is no next page. */
+    public boolean goToNextPage() {
+        Locator next = pagination.locator("button[aria-label='Next page']");
+        if (next.count() == 0 || next.isDisabled()) {
+            return false;
+        }
+        reloadList(next::click);
+        return true;
     }
 }

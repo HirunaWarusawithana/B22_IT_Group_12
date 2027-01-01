@@ -4,22 +4,20 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.microsoft.playwright.APIResponse;
 import com.qa_training_app.api.M1Api;
-import com.qa_training_app.config.M1Config;
 import com.qa_training_app.utils.Check;
 import com.qa_training_app.utils.TestContext;
-import com.microsoft.playwright.APIResponse;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The Java code behind api/categories.feature. */
+/** The Java code behind api/categories.feature and M1 test-data setup. */
 public class CategoryApiSteps {
 
     private final TestContext context;
@@ -32,51 +30,94 @@ public class CategoryApiSteps {
 
     @Given("the M1 admin is logged in through the API")
     public void logIn() {
-        // UI scenarios already have Playwright from the shared hook, and API scenarios do too
         api = M1Api.logIn(context.playwright);
     }
 
-    @Given("a main category named {string} is set up")
-    public void setUpMain(String name) {
-        create(name, null);
+    @Given("a main category named {string} exists")
+    public void mainExists(String name) {
+        ensureMain(name);
     }
 
-    @Given("a sub-category named {string} is set up under {string}")
-    public void setUpSub(String name, String parent) {
-        create(name, stored(parent).get(0).get("id").getAsLong());
+    @Given("a sub-category named {string} exists under {string}")
+    public void subExists(String name, String parent) {
+        ensureSub(name, parent);
     }
 
-    private void create(String name, Long parentId) {
-        APIResponse created = api.create(name, parentId);
-        Check.areEqual(201, created.status(), "Setting up the category " + name);
+    @Given("no category named {string} exists")
+    public void noCategoryNamed(String name) {
+        removeCategoryIfExists(name);
     }
 
-    @Given("all sales, plants and categories are deleted")
-    public void clearData() {
-        Check.isTrue(Boolean.parseBoolean(M1Config.get("allow.data.reset")),
-                "This scenario deletes data. Use a test database and run with -Dallow.data.reset=true");
-        deleteAll("sales");
-        deleteAll("plants");
-        deleteAll("categories");
+    @Given("a main category named {string} with only sub-category {string} exists")
+    public void mainWithOnlySub(String mainName, String subName) {
+        removeCategoryIfExists(mainName);
+        removeCategoryIfExists(subName);
+        long parentId = create(mainName, null);
+        create(subName, parentId);
     }
 
-    private void deleteAll(String resource) {
-        while (true) {
-            List<JsonObject> items = new ArrayList<>();
-            APIResponse listed = api.list(resource);
-            Check.areEqual(200, listed.status(), "Listing " + resource);
-            body(listed).getAsJsonObject("data").getAsJsonArray("content")
-                    .forEach(e -> items.add(e.getAsJsonObject()));
-            if (items.isEmpty()) {
-                return;
-            }
-            // A category with sub-categories cannot be deleted, so sub-categories go first
-            items.sort(Comparator.comparing(i -> !i.has("parentId") || i.get("parentId").isJsonNull()));
-            for (JsonObject item : items) {
-                APIResponse deleted = api.delete(resource, item.get("id").getAsLong());
-                Check.isTrue(deleted.ok(), "Could not delete from " + resource + ": " + deleted.text());
+    @Given("at least {int} categories exist")
+    public void atLeastCategoriesExist(int minimum) {
+        List<JsonObject> all = allCategories();
+        int number = 6;
+        while (all.size() < minimum) {
+            String candidate = String.format("Cat%02d", number++);
+            boolean exists = all.stream()
+                    .anyMatch(c -> c.get("name").getAsString().equalsIgnoreCase(candidate));
+            if (!exists) {
+                create(candidate, null);
+                all = allCategories();
             }
         }
+    }
+
+    private long ensureMain(String name) {
+        for (JsonObject category : allCategories()) {
+            boolean isMain = !category.has("parentId") || category.get("parentId").isJsonNull();
+            if (isMain && category.get("name").getAsString().equalsIgnoreCase(name)) {
+                return category.get("id").getAsLong();
+            }
+        }
+        return create(name, null);
+    }
+
+    private long ensureSub(String name, String parentName) {
+        long parentId = ensureMain(parentName);
+        for (JsonObject category : allCategories()) {
+            boolean sameParent = category.has("parentId")
+                    && !category.get("parentId").isJsonNull()
+                    && category.get("parentId").getAsLong() == parentId;
+            if (sameParent && category.get("name").getAsString().equalsIgnoreCase(name)) {
+                return category.get("id").getAsLong();
+            }
+        }
+        return create(name, parentId);
+    }
+
+    private void removeCategoryIfExists(String name) {
+        List<JsonObject> all = allCategories();
+        List<JsonObject> matches = all.stream()
+                .filter(c -> c.get("name").getAsString().equalsIgnoreCase(name))
+                .toList();
+        for (JsonObject match : matches) {
+            long id = match.get("id").getAsLong();
+            // Delete any sub-categories of this category first
+            for (JsonObject child : all) {
+                if (child.has("parentId") && !child.get("parentId").isJsonNull()
+                        && child.get("parentId").getAsLong() == id) {
+                    APIResponse deletedChild = api.deleteCategory(child.get("id").getAsLong());
+                    Check.isTrue(deletedChild.ok(), "Could not delete sub-category: " + deletedChild.text());
+                }
+            }
+            APIResponse deleted = api.deleteCategory(id);
+            Check.isTrue(deleted.ok(), "Could not delete category " + name + ": " + deleted.text());
+        }
+    }
+
+    private long create(String name, Long parentId) {
+        APIResponse created = api.create(name, parentId);
+        Check.areEqual(201, created.status(), "Setting up the category " + name + " (" + created.text() + ")");
+        return body(created).getAsJsonObject("data").get("id").getAsLong();
     }
 
     @When("the admin sends {word} to {string}")
@@ -108,7 +149,7 @@ public class CategoryApiSteps {
 
     @Then("the category response field {string} is the id of {string}")
     public void fieldIsId(String path, String name) {
-        Check.areEqual(stored(name).get(0).get("id").getAsLong(), read(path).getAsLong(), path);
+        Check.areEqual(idOf(name), read(path).getAsLong(), path);
     }
 
     @Then("the category response has no data field")
@@ -136,20 +177,55 @@ public class CategoryApiSteps {
         Check.isTrue(stored(name).get(0).get("parentId").isJsonNull(), name + " should have no parent");
     }
 
-    private List<JsonObject> stored(String name) {
-        List<JsonObject> found = new ArrayList<>();
-        body(api.list("categories")).getAsJsonObject("data").getAsJsonArray("content").forEach(e -> {
-            if (e.getAsJsonObject().get("name").getAsString().equalsIgnoreCase(name)) {
-                found.add(e.getAsJsonObject());
+    /** Used by UI steps to resolve a category's ID without scanning paginated tables. */
+    public long idOf(String name) {
+        List<JsonObject> matches = stored(name);
+        Check.isTrue(!matches.isEmpty(), "Category not found in API: " + name);
+        return matches.get(0).get("id").getAsLong();
+    }
+
+    /** Returns the category names on a given 1-based page (size 10, default ID ascending order). */
+    public List<String> pageNames(int page) {
+        APIResponse listed = api.listCategories(page, 10);
+        Check.areEqual(200, listed.status(), "Listing category page " + page);
+        List<String> names = new ArrayList<>();
+        body(listed).getAsJsonObject("data").getAsJsonArray("content")
+                .forEach(e -> names.add(e.getAsJsonObject().get("name").getAsString()));
+        return names;
+    }
+
+    /** Returns the total number of categories currently stored in the database. */
+    public int totalCategoryCount() {
+        APIResponse listed = api.listCategories(1, 1);
+        Check.areEqual(200, listed.status(), "Counting categories");
+        return body(listed).getAsJsonObject("data").get("totalElements").getAsInt();
+    }
+
+    private List<JsonObject> allCategories() {
+        List<JsonObject> all = new ArrayList<>();
+        int page = 1;
+        while (true) {
+            APIResponse listed = api.listCategories(page, 100);
+            Check.areEqual(200, listed.status(), "Listing categories page " + page);
+            JsonObject data = body(listed).getAsJsonObject("data");
+            data.getAsJsonArray("content").forEach(e -> all.add(e.getAsJsonObject()));
+            if (data.get("last").getAsBoolean()) {
+                return all;
             }
-        });
-        return found;
+            page++;
+        }
+    }
+
+    private List<JsonObject> stored(String name) {
+        return allCategories().stream()
+                .filter(c -> c.get("name").getAsString().equalsIgnoreCase(name))
+                .toList();
     }
 
     /** Replaces {Indoor} with the real id of Indoor. */
     private String fillIds(String text) {
         Matcher matcher = Pattern.compile("\\{([A-Za-z]+)}").matcher(text);
-        return matcher.replaceAll(m -> stored(m.group(1)).get(0).get("id").getAsString());
+        return matcher.replaceAll(m -> String.valueOf(idOf(m.group(1))));
     }
 
     private static JsonObject body(APIResponse from) {

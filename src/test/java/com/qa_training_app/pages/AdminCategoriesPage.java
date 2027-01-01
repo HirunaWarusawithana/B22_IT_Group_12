@@ -29,13 +29,24 @@ public class AdminCategoriesPage {
     }
 
     private Locator row(String name) {
+        String escaped = name.replaceAll("([\\\\.^$|?*+()\\[\\]{}])", "\\\\$1");
         return page.locator("#categories-body tr[data-id]").filter(new Locator.FilterOptions()
                 .setHas(page.locator("td.category-name",
-                        new Page.LocatorOptions().setHasText(Pattern.compile("^" + name + "$")))));
+                        new Page.LocatorOptions().setHasText(Pattern.compile("^" + escaped + "$")))));
     }
 
     public List<String> names() {
         return page.locator("#categories-body td.category-name").allInnerTexts();
+    }
+
+    /** Parent names in row order; an empty string means the table shows a dash (no parent). */
+    public List<String> parents() {
+        return page.locator("#categories-body td.category-parent").allInnerTexts().stream()
+                .map(text -> {
+                    String trimmed = text.trim();
+                    return trimmed.equals("—") ? "" : trimmed;
+                })
+                .toList();
     }
 
     /** An empty string means the table shows a dash (no parent). */
@@ -98,5 +109,9 @@ public class AdminCategoriesPage {
 
     public void confirmDelete() {
         page.getByTestId("confirm-ok").click();
+    }
+
+    public boolean showsText(String text) {
+        return page.getByText(text).first().isVisible();
     }
 }

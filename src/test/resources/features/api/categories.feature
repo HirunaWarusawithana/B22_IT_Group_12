@@ -3,15 +3,15 @@ Feature: Category Management API
 
   Background:
     Given the M1 admin is logged in through the API
-    And all sales, plants and categories are deleted
-    And a main category named "Indoor" is set up
-    And a main category named "Outdoor" is set up
-    And a sub-category named "Succulent" is set up under "Indoor"
-    And a sub-category named "Ferns" is set up under "Indoor"
-    And a sub-category named "Herbs" is set up under "Outdoor"
+    And a main category named "Indoor" exists
+    And a main category named "Outdoor" exists
+    And a sub-category named "Succulent" exists under "Indoor"
+    And a sub-category named "Ferns" exists under "Indoor"
+    And a sub-category named "Herbs" exists under "Outdoor"
 
   @M1-API-01
   Scenario: Create a main category
+    Given no category named "Bonsai" exists
     When the admin sends POST to "" with body
     """
     {"name": "Bonsai", "parentId": null}
@@ -23,6 +23,7 @@ Feature: Category Management API
 
   @M1-API-02
   Scenario: Create a sub-category
+    Given no category named "Palms" exists
     When the admin sends POST to "" with body
     """
     {"name": "Palms", "parentId": {Indoor}}
@@ -44,6 +45,7 @@ Feature: Category Management API
 
   @M1-API-04
   Scenario: Two-character name
+    Given no category named "Ab" exists
     When the admin sends POST to "" with body
     """
     {"name": "Ab", "parentId": null}
@@ -55,6 +57,7 @@ Feature: Category Management API
 
   @M1-API-05
   Scenario: Spaces are trimmed
+    Given no category named "Carnivores" exists
     When the admin sends POST to "" with body
     """
     {"name": "  Carnivores  ", "parentId": null}
@@ -75,6 +78,7 @@ Feature: Category Management API
 
   @M1-API-07
   Scenario: Sub-category as parent
+    Given no category named "Mini" exists
     When the admin sends POST to "" with body
     """
     {"name": "Mini", "parentId": {Succulent}}
@@ -85,7 +89,8 @@ Feature: Category Management API
 
   @M1-API-08
   Scenario: Rename a category
-    Given a main category named "Shrubs" is set up
+    Given no category named "Bushes" exists
+    And a main category named "Shrubs" exists
     When the admin sends PUT to "/{Shrubs}" with body
     """
     {"name": "Bushes", "parentId": null}
@@ -96,9 +101,8 @@ Feature: Category Management API
 
   @M1-API-09
   Scenario: Move a parent category
-    Given a main category named "Tropical" is set up
-    Given a sub-category named "Bromelia" is set up under "Tropical"
-    Given a main category named "Temperate" is set up
+    Given a main category named "Tropical" with only sub-category "Bromelia" exists
+    And a main category named "Temperate" exists
     When the admin sends PUT to "/{Tropical}" with body
     """
     {"name": "Tropical", "parentId": {Temperate}}
@@ -109,8 +113,7 @@ Feature: Category Management API
 
   @M1-API-10
   Scenario: Delete a category with a sub-category
-    Given a main category named "Woody" is set up
-    Given a sub-category named "Oak" is set up under "Woody"
+    Given a main category named "Woody" with only sub-category "Oak" exists
     When the admin sends DELETE to "/{Woody}"
     Then the category response status is 409
     And the category response field "message" is "Category cannot be deleted because it has 1 sub-category."
@@ -118,7 +121,8 @@ Feature: Category Management API
 
   @M1-API-11
   Scenario: Delete an unused category
-    Given a main category named "Spare" is set up
+    Given no category named "Spare" exists
+    And a main category named "Spare" exists
     When the admin sends DELETE to "/{Spare}"
     Then the category response status is 200
     And the category response field "message" is "Category deleted successfully"

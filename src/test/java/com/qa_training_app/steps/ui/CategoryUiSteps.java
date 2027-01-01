@@ -1,9 +1,10 @@
 package com.qa_training_app.steps.ui;
 
 import com.qa_training_app.config.Config;
-import com.qa_training_app.config.M1Config;
 import com.qa_training_app.pages.AdminCategoriesPage;
+import com.qa_training_app.pages.AdminLoginPage;
 import com.qa_training_app.pages.CategoryFormPage;
+import com.qa_training_app.steps.api.CategoryApiSteps;
 import com.qa_training_app.utils.Check;
 import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.en.Given;
@@ -11,7 +12,6 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
 import java.net.URI;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -20,9 +20,12 @@ import java.util.function.Supplier;
 public class CategoryUiSteps {
 
     private final TestContext context;
+    private final CategoryApiSteps apiSteps;
+    private int rememberedCount;
 
-    public CategoryUiSteps(TestContext context) {
+    public CategoryUiSteps(TestContext context, CategoryApiSteps apiSteps) {
         this.context = context;
+        this.apiSteps = apiSteps;
     }
 
     private AdminCategoriesPage list() {
@@ -48,21 +51,20 @@ public class CategoryUiSteps {
         Check.areEqual(expected, last, what);
     }
 
-    private static List<String> split(String names) {
-        return Arrays.asList(names.split(",\\s*"));
-    }
-
     private String path() {
         return URI.create(context.page.url()).getPath();
     }
 
     @Given("the M1 admin is logged in to the Admin App")
     public void logIn() {
-        context.page.navigate("/admin/login");
-        context.page.getByTestId("login-username").fill(M1Config.get("admin.username"));
-        context.page.getByTestId("login-password").fill(M1Config.get("admin.password"));
-        context.page.getByTestId("login-submit").click();
-        context.page.waitForURL("**/admin/dashboard*");
+        AdminLoginPage loginPage = new AdminLoginPage(context.page);
+        loginPage.open();
+        loginPage.logIn(Config.adminUsername(), Config.adminPassword());
+    }
+
+    @Given("the current category count is noted")
+    public void noteCategoryCount() {
+        rememberedCount = apiSteps.totalCategoryCount();
     }
 
     @When("the admin opens the category list")
@@ -140,9 +142,7 @@ public class CategoryUiSteps {
 
     @When("the admin opens the Edit page of category {string}")
     public void openEdit(String name) {
-        list().open("");
-        list().waitForList();
-        list().clickEdit(name);
+        form().open("/admin/categories/edit/" + apiSteps.idOf(name));
     }
 
     @When("the admin opens the Edit page with id {string}")
@@ -165,9 +165,16 @@ public class CategoryUiSteps {
         form().save();
     }
 
-    @Then("the listed categories are {string}")
-    public void listed(String names) {
-        checkSoon(split(names), () -> list().names(), "Listed categories");
+    @Then("the category list shows page {int} in ascending ID order")
+    public void showsPage(int page) {
+        List<String> expected = apiSteps.pageNames(page);
+        Check.isTrue(!expected.isEmpty(), "Expected categories on page " + page);
+        checkSoon(expected, () -> list().names(), "Categories on page " + page);
+    }
+
+    @Then("the category list shows {int} rows")
+    public void showsRowCount(int expected) {
+        checkSoon(expected, () -> list().names().size(), "Number of listed categories");
     }
 
     @Then("the category list includes {string}")
@@ -179,6 +186,79 @@ public class CategoryUiSteps {
     public void excludes(String name) {
         list().waitForList();
         checkSoon(false, () -> list().names().contains(name), name + " is listed");
+    }
+
+    @Then("every listed category name contains {string}")
+    public void everyNameContains(String text) {
+        String lower = text.toLowerCase();
+        checkSoon(true, () -> {
+            List<String> names = list().names();
+            return !names.isEmpty() && names.stream().allMatch(n -> n.toLowerCase().contains(lower));
+        }, "Every listed category contains " + text);
+    }
+
+    @Then("every listed category has parent {string}")
+    public void everyHasParent(String parent) {
+        checkSoon(true, () -> {
+            List<String> parents = list().parents();
+            return !parents.isEmpty() && parents.stream().allMatch(parent::equals);
+        }, "Every listed category has parent " + parent);
+    }
+
+    @Then("the listed categories are sorted by Parent ascending")
+    public void sortedByParentAsc() {
+        checkSoon(true, () -> isSortedByParentAscending(list().parents()),
+                "Categories sorted by Parent ascending");
+    }
+
+    @Then("the listed categories are sorted by Parent descending")
+    public void sortedByParentDesc() {
+        checkSoon(true, () -> isSortedByParentDescending(list().parents()),
+                "Categories sorted by Parent descending");
+    }
+
+    private static boolean isSortedByParentAscending(List<String> parents) {
+        if (parents.isEmpty() || !parents.get(0).isEmpty()) {
+            return false;
+        }
+        boolean seenSubCategory = false;
+        String previousParent = "";
+        for (String parent : parents) {
+            if (parent.isEmpty()) {
+                if (seenSubCategory) {
+                    return false;
+                }
+            } else {
+                if (seenSubCategory && previousParent.compareToIgnoreCase(parent) > 0) {
+                    return false;
+                }
+                seenSubCategory = true;
+                previousParent = parent;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isSortedByParentDescending(List<String> parents) {
+        if (parents.isEmpty() || parents.get(0).isEmpty()) {
+            return false;
+        }
+        boolean seenMainCategory = false;
+        String previousParent = null;
+        for (String parent : parents) {
+            if (parent.isEmpty()) {
+                seenMainCategory = true;
+            } else {
+                if (seenMainCategory) {
+                    return false;
+                }
+                if (previousParent != null && previousParent.compareToIgnoreCase(parent) < 0) {
+                    return false;
+                }
+                previousParent = parent;
+            }
+        }
+        return true;
     }
 
     @Then("{string} is listed with no parent")
@@ -201,9 +281,19 @@ public class CategoryUiSteps {
         checkSoon("", () -> list().searchText(), "Search box");
     }
 
-    @Then("the parent category options are {string}")
-    public void options(String names) {
-        checkSoon(split(names), () -> form().parentOptions(), "Parent options");
+    @Then("the parent category options include {string}")
+    public void optionsInclude(String name) {
+        checkSoon(true, () -> form().parentOptions().contains(name), "Parent options include " + name);
+    }
+
+    @Then("the parent category options exclude {string}")
+    public void optionsExclude(String name) {
+        checkSoon(false, () -> form().parentOptions().contains(name), "Parent options exclude " + name);
+    }
+
+    @Then("the category count is unchanged")
+    public void countUnchanged() {
+        Check.areEqual(rememberedCount, apiSteps.totalCategoryCount(), "Total category count");
     }
 
     @Then("the category page path is {string}")
@@ -213,6 +303,6 @@ public class CategoryUiSteps {
 
     @Then("the category page shows {string}")
     public void shows(String text) {
-        checkSoon(true, () -> context.page.getByText(text).first().isVisible(), "Shown: " + text);
+        checkSoon(true, () -> list().showsText(text), "Shown: " + text);
     }
 }

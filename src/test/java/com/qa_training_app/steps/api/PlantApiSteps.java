@@ -206,14 +206,25 @@ public class PlantApiSteps {
     @Given("a plant named {string} exists in {string} under {string}")
     public void plantExists(String name, String sub, String main) {
         subCategoryExists(sub, main);
+        long wantedCategory = categoryIds.get(sub);
         JsonObject existing = findPlant(name);
         if (existing != null) {
-            plantIds.put(name, existing.get("id").getAsLong());
+            long id = existing.get("id").getAsLong();
+            plantIds.put(name, id);
+            if (existing.get("categoryId").getAsLong() != wantedCategory) {
+                Map<String, Object> body = new LinkedHashMap<>();
+                body.put("name", existing.get("name").getAsString());
+                body.put("categoryId", wantedCategory);
+                body.put("price", existing.get("price").getAsBigDecimal());
+                body.put("quantity", existing.get("quantity").getAsInt());
+                APIResponse moved = plantApi().update(id, body);
+                Check.areEqual(200, moved.status(), "Moving " + name + " to " + sub + ". Response: " + moved.text());
+            }
             return;
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
-        body.put("categoryId", categoryIds.get(sub));
+        body.put("categoryId", wantedCategory);
         body.put("price", new BigDecimal("10.00"));
         body.put("quantity", 20);
         APIResponse created = plantApi().create(body);
@@ -308,7 +319,7 @@ public class PlantApiSteps {
                 Json.body(saved).getAsJsonObject("data").get("categoryName").getAsString(), "Category");
     }
 
-        @Given("the plant {string} has price {string} and quantity {string}")
+    @Given("the plant {string} has price {string} and quantity {string}")
     public void setPriceAndQuantity(String name, String price, String quantity) {
         Check.isTrue(plantIds.containsKey(name), "Set up the plant first: " + name);
         long id = plantIds.get(name);
@@ -320,5 +331,29 @@ public class PlantApiSteps {
         body.put("quantity", toJsonValue(quantity));
         APIResponse updated = plantApi().update(id, body);
         Check.areEqual(200, updated.status(), "Setting the price and quantity of " + name);
+    }
+
+    /** Adds "Page Check Plant NN" plants only if there are fewer than needed, so the list has a page 2. */
+    @Given("at least {int} plants exist")
+    public void atLeastPlantsExist(int needed) {
+        int total = Json.body(plantApi().count()).getAsJsonObject("data").get("totalElements").getAsInt();
+        if (total >= needed) {
+            return;
+        }
+        subCategoryExists("Succulent", "Indoor");
+        for (int i = 1; total < needed; i++) {
+            String name = String.format("Page Check Plant %02d", i);
+            if (findPlant(name) != null) {
+                continue;
+            }
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("name", name);
+            body.put("categoryId", categoryIds.get("Succulent"));
+            body.put("price", new BigDecimal("5.00"));
+            body.put("quantity", 10);
+            APIResponse created = plantApi().create(body);
+            Check.areEqual(201, created.status(), "Creating the plant " + name);
+            total++;
+        }
     }
 }

@@ -17,6 +17,10 @@ public final class Config {
         return get("base.url");
     }
 
+    public static String clientUsername() { return get("client.username");}
+
+    public static String clientPassword() { return get("client.password");}
+
     public static boolean headless() {
         return Boolean.parseBoolean(get("headless"));
     }
@@ -32,7 +36,7 @@ public final class Config {
         return get("admin.password");
     }
 
-    /** System properties ({@code -Dkey=value}) override the file, so CI can change settings without editing it. */
+    /** A value typed in the command line, such as -Dheadless=true, wins over the file. */
     private static String get(String key) {
         String value = System.getProperty(key, FILE.getProperty(key));
         if (value == null) {

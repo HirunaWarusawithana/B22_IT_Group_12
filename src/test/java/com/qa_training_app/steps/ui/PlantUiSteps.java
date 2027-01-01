@@ -14,6 +14,8 @@ import io.cucumber.java.en.When;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**(M2 - Plant Management). */
 public class PlantUiSteps {
@@ -21,6 +23,8 @@ public class PlantUiSteps {
     private final TestContext context;
     private PlantsPage plantsPage;
     private PlantFormPage formPage;
+    private final List<String> namesOnAllPages = new ArrayList<>();
+    private int totalInSummary;
 
     public PlantUiSteps(TestContext context) {
         this.context = context;
@@ -258,5 +262,23 @@ public class PlantUiSteps {
     @When("I confirm the delete")
     public void confirmDelete() {
         plantsPage.confirmDelete();
+    }
+
+        // ---------- Pagination ----------
+
+    @When("I go through every page of the plant list")
+    public void readEveryPage() {
+        totalInSummary = plantsPage.getTotalFromSummary();
+        namesOnAllPages.addAll(plantsPage.getPlantNames());
+        for (int pages = 1; pages < 50 && plantsPage.goToNextPage(); pages++) {
+            namesOnAllPages.addAll(plantsPage.getPlantNames());
+        }
+    }
+
+    @Then("every plant in the summary total is shown on exactly one page")
+    public void checkEveryPlantShownOnce() {
+        Set<String> unique = new LinkedHashSet<>(namesOnAllPages);
+        Check.areEqual(namesOnAllPages.size(), unique.size(), "Plants shown on more than one page: " + namesOnAllPages);
+        Check.areEqual(totalInSummary, unique.size(), "Plants shown across all pages " + namesOnAllPages);
     }
 }
