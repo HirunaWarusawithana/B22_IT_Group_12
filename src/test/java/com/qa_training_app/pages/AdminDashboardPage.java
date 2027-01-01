@@ -1,9 +1,10 @@
 package com.qa_training_app.pages;
 
+import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.options.WaitForSelectorState;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.WaitForSelectorState;
 
 import java.net.URI;
 import java.util.regex.Pattern;
@@ -56,27 +57,37 @@ public class AdminDashboardPage {
         page.waitForURL(url -> !"/admin/dashboard".equals(URI.create(url).getPath()));
     }
 
-    public int mainCategoriesInList() {
-        return (int) listRows("categories").locator(".category-parent").allInnerTexts().stream()
-                .filter("—"::equals).count();
+    public ListCounts listCounts(String list, String matchingCell) {
+        Locator body = page.locator("#" + list + "-body");
+        Locator rows = body.locator("tr[data-id]");
+        Locator loadError = page.locator("#page-alert .alert-danger");
+        Locator loaded = rows.or(body.getByTestId(list + "-empty")).or(loadError).first();
+        Locator pagination = page.locator("#pagination");
+        Locator next = pagination.getByRole(AriaRole.BUTTON,
+                new Locator.GetByRoleOptions().setName("Next page").setExact(true));
+        int total = 0;
+        int matching = 0;
+        while (true) {
+            loaded.waitFor();
+            if (loadError.isVisible()) {
+                throw new AssertionError("Could not load " + list + ": " + loadError.innerText());
+            }
+            total += rows.count();
+            if (matchingCell != null) {
+                matching += rows.filter(new Locator.FilterOptions().setHas(page.locator(matchingCell))).count();
+            }
+            if (next.count() == 0 || next.isDisabled()) {
+                return new ListCounts(total, matching);
+            }
+            ElementHandle previousRow = body.locator("tr").first().elementHandle();
+            try {
+                next.click();
+                page.waitForFunction("row => !row.isConnected", previousRow);
+            } finally {
+                previousRow.dispose();
+            }
+        }
     }
 
-    public int listCount(String list) {
-        return listRows(list).count();
-    }
-
-    public int clientsWithStatusInList(String status) {
-        return listRows("users").locator(".user-status")
-                .filter(new Locator.FilterOptions().setHasText(Pattern.compile("^" + status + "$"))).count();
-    }
-
-    public int lowStockPlantsInList() {
-        return listRows("plants").filter(new Locator.FilterOptions().setHas(page.locator(".badge-low"))).count();
-    }
-
-    private Locator listRows(String list) {
-        Locator records = page.locator("#" + list + "-body tr[data-id]");
-        records.first().waitFor();
-        return records;
-    }
+    public record ListCounts(int total, int matching) {}
 }

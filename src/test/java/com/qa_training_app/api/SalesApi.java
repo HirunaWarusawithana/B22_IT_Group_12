@@ -40,4 +40,10 @@ public class SalesApi {
     public APIResponse deleteSale(long saleId) {
         return request.delete("/api/admin/sales/" + saleId);
     }
+
+    public APIResponse list(int page) {
+        return request.get("/api/admin/sales", RequestOptions.create()
+                .setQueryParam("page", page)
+                .setQueryParam("size", 100));
+    }
 }

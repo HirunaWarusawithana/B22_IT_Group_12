@@ -30,17 +30,6 @@ public class DashboardAndUsersApi {
         return request.patch(USERS + "/" + userId + "/" + action, authorized(adminToken));
     }
 
-    public APIResponse loginClient(String username, String password) {
-        return request.post("/api/client/public/auth/login",
-                RequestOptions.create().setData(Map.of("username", username, "password", password)));
-    }
-
-    public APIResponse registerClient(String fullName, String email, String username, String password) {
-        return request.post("/api/client/public/auth/register", RequestOptions.create().setData(Map.of(
-                "fullName", fullName, "email", email, "username", username,
-                "password", password, "confirmPassword", password)));
-    }
-
     public APIResponse clientAccount(String clientToken) {
         return request.get("/api/client/me", authorized(clientToken));
     }

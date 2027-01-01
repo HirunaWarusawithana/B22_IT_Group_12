@@ -33,4 +33,8 @@ public class CategoryApi {
         body.put("parentId", parentId);
         return request.post(PATH, RequestOptions.create().setData(body));
     }
+
+    public APIResponse delete(long id) {
+        return request.delete(PATH + "/" + id);
+    }
 }
