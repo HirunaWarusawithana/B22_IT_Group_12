@@ -2,13 +2,10 @@ package com.qa_training_app.utils;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.microsoft.playwright.APIRequest;
 import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.APIResponse;
-import com.qa_training_app.api.AdminAuthApi;
 import com.qa_training_app.api.CategoryApi;
 import com.qa_training_app.api.PlantApi;
-import com.qa_training_app.config.Config;
 import com.qa_training_app.api.SaleApi;
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -105,15 +102,7 @@ public class TestPlants {
     /** Logs in as Admin the first time it is needed. */
     private APIRequestContext admin() {
         if (adminRequest == null) {
-            APIRequestContext noToken = context.playwright.request()
-                    .newContext(new APIRequest.NewContextOptions().setBaseURL(Config.baseUrl()));
-            APIResponse login = new AdminAuthApi(noToken)
-                    .login(Config.adminUsername(), Config.adminPassword());
-            Check.areEqual(200, login.status(), "Admin login status");
-            String token = Json.body(login).getAsJsonObject("data").get("token").getAsString();
-            adminRequest = context.playwright.request().newContext(new APIRequest.NewContextOptions()
-                    .setBaseURL(Config.baseUrl())
-                    .setExtraHTTPHeaders(Map.of("Authorization", "Bearer " + token)));
+            adminRequest = ApiSessions.asAdmin(context.playwright);
         }
         return adminRequest;
     }

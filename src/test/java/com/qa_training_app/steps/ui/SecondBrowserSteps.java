@@ -5,7 +5,7 @@ import com.microsoft.playwright.Page;
 import com.qa_training_app.config.Config;
 import com.qa_training_app.pages.AdminLoginPage;
 import com.qa_training_app.pages.BuyPlantPage;
-import com.qa_training_app.pages.EditPlantPage;
+import com.qa_training_app.pages.PlantFormPage;
 import com.qa_training_app.pages.LoginPage;
 import com.qa_training_app.pages.MyPurchasesPage;
 import com.qa_training_app.pages.UserManagementPage;
@@ -64,9 +64,9 @@ public class SecondBrowserSteps {
 
     @When("the Admin changes the price of {string} to {string} in a second browser")
     public void changePriceInSecondBrowser(String plant, String price) {
-        EditPlantPage editPlantPage = new EditPlantPage(openSecondBrowserAsAdmin());
-        editPlantPage.open(plants.idOf(plant));
-        editPlantPage.changePrice(price);
+        PlantFormPage plantForm = new PlantFormPage(openSecondBrowserAsAdmin());
+        plantForm.openEdit(plants.idOf(plant));
+        plantForm.changePrice(price);
         Check.isTrue(new BigDecimal(price).compareTo(plants.priceOf(plant)) == 0,
                 "New price: expected <" + price + "> but was <" + plants.priceOf(plant) + ">");
     }

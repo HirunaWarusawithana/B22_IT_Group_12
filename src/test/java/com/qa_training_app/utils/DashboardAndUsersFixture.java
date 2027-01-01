@@ -7,8 +7,7 @@ import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.APIResponse;
 import com.qa_training_app.api.AdminAuthApi;
 import com.qa_training_app.api.CategoryApi;
-import com.qa_training_app.api.ClientAuthApi;
-import com.qa_training_app.api.ClientRegistrationApi;
+import com.qa_training_app.api.AuthApi;
 import com.qa_training_app.api.DashboardAndUsersApi;
 import com.qa_training_app.api.PlantApi;
 import com.qa_training_app.api.SaleApi;
@@ -78,7 +77,7 @@ public class DashboardAndUsersFixture {
     }
 
     public String clientToken() {
-        APIResponse login = new ClientAuthApi(publicRequests()).login(username("shopper"), password);
+        APIResponse login = new AuthApi(publicRequests()).login(username("shopper"), password);
         return data(login, 200, "sign in as the fixture Client").get("token").getAsString();
     }
 
@@ -114,7 +113,7 @@ public class DashboardAndUsersFixture {
     }
 
     private void registerClient(String name, String fullName, String emailPrefix) {
-        APIResponse response = new ClientRegistrationApi(publicRequests()).register(fullName, emailPrefix + "-" + searchKey + "@example.com",
+        APIResponse response = new AuthApi(publicRequests()).registerLikeTheBrowser(fullName, emailPrefix + "-" + searchKey + "@example.com",
                 username(name), password);
         clients.put(name, data(response, 201, "register fixture Client " + name));
     }

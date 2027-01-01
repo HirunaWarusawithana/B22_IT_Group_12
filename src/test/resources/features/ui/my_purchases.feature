@@ -2,7 +2,7 @@
 Feature: My Purchases page
 
   # Fails because of a known bug: the page shows the purchase date in UTC.
-  @M6-UI-05 @known-bug
+  @M6-UI-05 @known-bug @M6-BUG-003
   Scenario: A new purchase is shown on My Purchases
     Given the shop sells "Aloe Vera M6" at "8.00" with a stock of 20
     And I am logged in to the Client App
@@ -16,7 +16,7 @@ Feature: My Purchases page
     And the first row shows the current date and time in Sri Lanka
 
   # Fails because of a known bug: the page shows the purchases of all Clients.
-  @M6-UI-11 @known-bug
+  @M6-UI-11 @known-bug @M6-BUG-001
   Scenario: Each Client sees only their own purchases
     Given the shop sells "Aloe Vera M6" at "8.00" with a stock of 20
     And the shop sells "Boston Fern M6" at "12.50" with a stock of 10
@@ -43,7 +43,7 @@ Feature: My Purchases page
       | Aloe Vera M6 | 1        |
 
   # Fails because of a known bug: the page shows the purchases of all Clients.
-  @M6-UI-12 @known-bug
+  @M6-UI-12 @known-bug @M6-BUG-001
   Scenario: A Client without purchases sees a message
     Given a new Client "New Buyer"
     When "New Buyer" logs in to the Client App
