@@ -219,8 +219,7 @@ public class DashboardAndUsersFixture {
         int main = arraySize(categoryApi.mainCategories());
         int sub = arraySize(categoryApi.subCategories());
         List<JsonObject> allPlants = readPages(page -> new PlantApi(adminRequests()).list(page));
-        int lowStock = (int) allPlants.stream()
-                .filter(plant -> plant.get("quantity").getAsInt() < LOW_STOCK_THRESHOLD).count();
+        int lowStock = (int) allPlants.stream().filter(plant -> plant.get("quantity").getAsInt() < 5).count();
         List<JsonObject> allSales = readPages(page -> new SaleApi(adminRequests()).list(page));
         BigDecimal revenue = allSales.stream().map(sale -> sale.get("totalPrice").getAsBigDecimal())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
