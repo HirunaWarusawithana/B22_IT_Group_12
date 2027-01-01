@@ -21,8 +21,7 @@ public class Hooks {
         this.context = context;
     }
 
-    /** Starts the shared app for scenarios that use it. Dashboard and User Management has its own app. */
-    @Before(value = "not @M4", order = 0)
+    @Before(order = 0)
     public void startApplication() throws Exception {
         AppServer.start();
     }

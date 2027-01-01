@@ -14,10 +14,10 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class DashboardAndUsersApiSteps {
@@ -55,38 +55,61 @@ public class DashboardAndUsersApiSteps {
         summary = checkResponse(summaryResponse, statusCode, message).getAsJsonObject("data");
     }
 
-    @When("the default Client buys {int} {string} through the API")
-    public void buyPlant(int quantity, String plant) throws SQLException {
-        APIResponse response = api.purchase(fixture.clientToken(), fixture.plantId(plant), quantity);
-        Check.areEqual(201, response.status(), "Client purchase HTTP status");
-        Check.areEqual(true, Json.body(response).get("success").getAsBoolean(), "Client purchase success flag");
+    @When("the M4 shopper buys {int} {string} through the API")
+    public void buyPlant(int quantity, String plant) {
+        fixture.buyPlant(plant, quantity);
     }
 
-    @Then("the Dashboard API reports {int} main categories and {int} sub-categories")
+    @Then("the Dashboard API reports {int} additional main categories and {int} additional sub-categories")
     public void checkCategories(int main, int sub) {
-        checkCount("categories", "mainCategories", main);
-        checkCount("categories", "subCategories", sub);
+        checkIncrease("categories", "mainCategories", main);
+        checkIncrease("categories", "subCategories", sub);
     }
 
-    @Then("the Dashboard API reports {int} plants and {int} low-stock plants")
+    @Then("the Dashboard API reports {int} additional plants and {int} additional low-stock plants")
     public void checkPlants(int total, int lowStock) {
-        checkCount("plants", "total", total);
-        checkCount("plants", "lowStock", lowStock);
+        checkIncrease("plants", "total", total);
+        checkIncrease("plants", "lowStock", lowStock);
     }
 
-    @Then("the Dashboard API reports {int} sales and revenue of {string}")
+    @Then("the Dashboard API reports {int} additional sales and a revenue increase of {string}")
     public void checkSales(int total, String expectedRevenue) {
-        checkCount("sales", "total", total);
-        BigDecimal revenue = summary.getAsJsonObject("sales").get("revenue").getAsBigDecimal();
-        Check.areEqual(new BigDecimal(expectedRevenue).stripTrailingZeros(), revenue.stripTrailingZeros(),
-                "Dashboard revenue");
+        checkIncrease("sales", "total", total);
+        checkRevenue(revenue(fixture.baseline()).add(new BigDecimal(expectedRevenue)));
     }
 
-    @Then("the Dashboard API reports a Client total of {int}, with {int} active and {int} inactive")
+    @Then("the Dashboard API reports {int} additional Clients, with {int} active and {int} inactive")
     public void checkClients(int total, int active, int inactive) {
-        checkCount("users", "total", total);
-        checkCount("users", "active", active);
-        checkCount("users", "inactive", inactive);
+        checkIncrease("users", "total", total);
+        checkIncrease("users", "active", active);
+        checkIncrease("users", "inactive", inactive);
+    }
+
+    @Then("the Dashboard API totals match the current category, plant, sales and Client lists")
+    public void checkExistingTotals() {
+        DashboardAndUsersFixture.Totals lists = fixture.totalsFromLists();
+        checkCount("categories", "mainCategories", lists.mainCategories());
+        checkCount("categories", "subCategories", lists.subCategories());
+        checkCount("plants", "total", lists.plants());
+        checkCount("plants", "lowStock", lists.lowStock());
+        checkCount("sales", "total", lists.sales());
+        checkRevenue(lists.revenue());
+        checkCount("users", "total", lists.activeClients() + lists.inactiveClients());
+        checkCount("users", "active", lists.activeClients());
+        checkCount("users", "inactive", lists.inactiveClients());
+    }
+
+    private BigDecimal revenue(JsonObject values) {
+        return values.getAsJsonObject("sales").get("revenue").getAsBigDecimal();
+    }
+
+    private void checkRevenue(BigDecimal expected) {
+        Check.areEqual(expected.stripTrailingZeros(), revenue(summary).stripTrailingZeros(), "Dashboard revenue");
+    }
+
+    private void checkIncrease(String section, String field, int increase) {
+        int previous = fixture.baseline().getAsJsonObject(section).get(field).getAsInt();
+        checkCount(section, field, previous + increase);
     }
 
     private void checkCount(String section, String field, int expected) {
@@ -101,7 +124,7 @@ public class DashboardAndUsersApiSteps {
         if (!query.isEmpty()) {
             for (String parameter : query.split("&")) {
                 String[] parts = parameter.split("=", 2);
-                parameters.put(parts[0], parts[1]);
+                parameters.put(parts[0], parts[1].replace("{key}", fixture.searchKey().toUpperCase(Locale.ROOT)));
             }
         }
         response = api.listUsers(adminToken, parameters);
@@ -114,9 +137,20 @@ public class DashboardAndUsersApiSteps {
         for (JsonElement item : content()) {
             actual.add(item.getAsJsonObject().get("username").getAsString());
         }
-        List<String> expected = usernames.isEmpty() ? List.of() : List.of(usernames.split(", "));
+        List<String> expected = usernames.isEmpty() ? List.of() : List.of(usernames.split(", ")).stream().map(fixture::username).toList();
         Check.areEqual(expected, actual, "Client usernames in response order");
         Check.areEqual(total, result.get("totalElements").getAsInt(), "User list total");
+    }
+
+    @Then("the default user list begins with the fixture Clients {string}")
+    public void checkDefaultOrder(String names) {
+        result = checkResponse(response, 200, "Users retrieved successfully").getAsJsonObject("data");
+        List<String> actual = new ArrayList<>();
+        for (JsonElement item : content()) {
+            actual.add(item.getAsJsonObject().get("username").getAsString());
+        }
+        List<String> expected = List.of(names.split(", ")).stream().map(fixture::username).toList();
+        Check.areEqual(expected, actual.stream().limit(expected.size()).toList(), "Newest Clients in the default list");
     }
 
     @Then("the user list reports page {int} and size {int}")
@@ -149,14 +183,14 @@ public class DashboardAndUsersApiSteps {
     }
 
     @When("I send the Admin {string} request for Client {string}")
-    public void changeClientStatus(String action, String username) throws SQLException {
+    public void changeClientStatus(String action, String username) {
         targetUserId = fixture.userId(username);
         response = api.changeUserStatus(adminToken, targetUserId, action);
     }
 
     @When("I send the Admin {string} request for the Admin account")
-    public void changeAdminStatus(String action) throws SQLException {
-        long id = fixture.userId(fixture.adminUsername());
+    public void changeAdminStatus(String action) {
+        long id = fixture.adminId();
         response = api.changeUserStatus(adminToken, id, action);
     }
 
@@ -174,11 +208,11 @@ public class DashboardAndUsersApiSteps {
     @Then("the change response identifies Client {string} as {string}")
     public void checkChange(String username, String status) {
         Check.areEqual(targetUserId, result.get("id").getAsLong(), "Updated Client ID");
-        Check.areEqual(username, result.get("username").getAsString(), "Updated Client username");
+        Check.areEqual(fixture.username(username), result.get("username").getAsString(), "Updated Client username");
         Check.areEqual(status, result.get("status").getAsString(), "Updated Client status");
     }
 
-    @When("the default Client signs in through the API")
+    @When("the M4 shopper signs in through the API")
     public void signInClient() {
         originalClientToken = fixture.clientToken();
     }
@@ -201,7 +235,7 @@ public class DashboardAndUsersApiSteps {
     private void checkActiveAccount(String token) {
         JsonObject account = checkResponse(api.clientAccount(token), 200,
                 "Account details retrieved successfully").getAsJsonObject("data");
-        Check.areEqual("user", account.get("username").getAsString(), "Client username");
+        Check.areEqual(fixture.username("shopper"), account.get("username").getAsString(), "Client username");
         Check.areEqual("ACTIVE", account.get("status").getAsString(), "Client status");
     }
 

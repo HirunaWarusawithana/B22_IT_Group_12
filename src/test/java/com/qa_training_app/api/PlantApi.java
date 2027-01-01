@@ -49,4 +49,10 @@ public class PlantApi {
     public APIResponse count() {
         return request.get(PATH, RequestOptions.create().setQueryParam("size", 1));
     }
+
+    public APIResponse list(int page) {
+        return request.get(PATH, RequestOptions.create()
+                .setQueryParam("page", page)
+                .setQueryParam("size", 100));
+    }
 }
