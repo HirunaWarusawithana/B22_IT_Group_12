@@ -44,4 +44,9 @@ public class PlantApi {
                 .setQueryParam("categoryId", (int) categoryId)
                 .setQueryParam("size", 100));
     }
+
+    /** How many plants exist, read from totalElements. */
+    public APIResponse count() {
+        return request.get(PATH, RequestOptions.create().setQueryParam("size", 1));
+    }
 }

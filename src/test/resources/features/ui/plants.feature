@@ -1,4 +1,4 @@
-@ui
+@ui @M2
 Feature: Plant management in the Admin App (M2)
 
   Background:
@@ -42,7 +42,7 @@ Feature: Plant management in the Admin App (M2)
     And I search the plant list for "Mint"
     Then the row for "Mint" shows quantity "4" with a Low badge
 
-  @M2-UI-05 
+  @M2-UI-05 @known-bug @M2-BUG-002
   Scenario: No "Low" badge is displayed for a plant whose quantity is exactly 5
     Given a plant named "Basil" exists in "Herbs" under "Outdoor"
     And the plant "Basil" has price "4.75" and quantity "5"
@@ -160,3 +160,10 @@ Feature: Plant management in the Admin App (M2)
     When I confirm the delete
     Then the Plants page shows the message "Plant cannot be deleted because it has sales records."
     And the plant list includes "Basil"
+  
+  @M2-UI-16 @known-bug @M2-BUG-003
+  Scenario: Every plant in the Plant list is shown on exactly one page
+    Given at least 11 plants exist
+    When I open the Plants page from the navigation menu
+    And I go through every page of the plant list
+    Then every plant in the summary total is shown on exactly one page
