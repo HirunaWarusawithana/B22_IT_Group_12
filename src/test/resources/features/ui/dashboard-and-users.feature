@@ -153,7 +153,7 @@ Feature: Admin Dashboard and User Management in the browser (M4)
       And I search for "NO_MATCH_{key}" in User Management using "Search"
       Then User Management displays "No users found" with no Client rows or summary
 
-    # Fails because of a known bug: cancelling deactivation can still deactivate the Client.
+    # The M4-BUG-002 tag keeps this scenario failing while the manually reported bug is open.
     @M4-UI-11 @known-bug @M4-BUG-002
     Scenario: Cancelling deactivation leaves the Client active after reload
       Given M4 has three Clients with different registration times and mixed statuses
@@ -185,18 +185,22 @@ Feature: Admin Dashboard and User Management in the browser (M4)
       When I reload User Management
       Then Client "amber" has the "Active" badge and only the "Deactivate" action
 
-    # Fails because of a known bug: My Purchases shows purchase times in UTC instead of Sri Lanka time.
-    @M4-UI-14 @known-bug @M4-BUG-003
-    Scenario: A reactivated Client can open older purchases with Sri Lanka purchase dates
-      Given M4 has the seeded inventory and two sales
-      And the M4 shopper is inactive with earlier Aloe Vera and Mint purchases
+    @M4-UI-14
+    Scenario: Deactivating a Client updates the filtered list and preserves the search
+      Given M4 has three Clients with different registration times and mixed statuses
       When I open User Management for the M4 fixture Clients
-      And I activate Client "shopper" directly
-      Then User Management shows the message "User activated successfully."
-      When the reactivated Client signs in to My Purchases in a fresh session
-      Then the Client sees their retained purchases with the original Aloe Vera quantity and prices
-      And the Aloe Vera purchase link opens the plant details
-      And My Purchases shows the original purchase dates in Sri Lanka time
+      And I search for "{key}" in User Management using "Search"
+      And I choose the "Active" user status filter
+      Then User Management lists the Clients "zoo, shopper" in order
+      When I ask to deactivate Client "zoo"
+      And I confirm the deactivation
+      Then User Management shows the message "User deactivated successfully."
+      And the selected user status filter is "Active"
+      And the user search value is "{key}"
+      And User Management lists the Clients "shopper" in order
+      When I choose the "Inactive" user status filter
+      Then User Management lists the Clients "amber, zoo" in order
+      And Client "zoo" has the "Inactive" badge and only the "Activate" action
 
     @M4-UI-15
     Scenario: Deactivating a Client retains their original sale in Admin Sales

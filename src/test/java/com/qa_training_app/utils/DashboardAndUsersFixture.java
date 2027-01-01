@@ -59,10 +59,6 @@ public class DashboardAndUsersFixture {
         return name + " " + searchKey;
     }
 
-    public String clientPassword() {
-        return password;
-    }
-
     public long adminId() {
         adminToken();
         return admin.getAsJsonObject("user").get("id").getAsLong();
@@ -164,12 +160,6 @@ public class DashboardAndUsersFixture {
     public long stock(String plant) {
         return data(new PlantApi(adminRequests()).get(plantId(plant)), 200, "read stock for " + plant)
                 .get("quantity").getAsLong();
-    }
-
-    public void seedPurchasesForInactiveClient() {
-        buyPlant("Aloe Vera", 1);
-        setStock("Aloe Vera", 20);
-        deactivateClient("shopper");
     }
 
     private void deactivateClient(String name) {

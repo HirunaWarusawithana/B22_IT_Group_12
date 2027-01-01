@@ -51,9 +51,4 @@ public class DashboardAndUsersFixtureSteps {
     public void seedPremiumPlant() {
         fixture.seedPremiumPlant();
     }
-
-    @Given("the M4 shopper is inactive with earlier Aloe Vera and Mint purchases")
-    public void seedInactiveClientPurchases() {
-        fixture.seedPurchasesForInactiveClient();
-    }
 }
