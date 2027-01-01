@@ -7,18 +7,12 @@ import com.microsoft.playwright.Page;
 public class NavigationMenu {
 
     private final Locator salesLink;
-    private final Locator plantsLink;
 
     public NavigationMenu(Page page) {
         salesLink = page.locator("#admin-menu a[href='/admin/sales']");
-        plantsLink = page.locator("#admin-menu a[href='/admin/plants']");
     }
 
     public void clickSales() {
         salesLink.click();
-    }
-
-    public void clickPlants() {
-        plantsLink.click();
     }
 }
