@@ -3,7 +3,7 @@ package com.qa_training_app.steps.api;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.qa_training_app.api.PlantsApi;
+import com.qa_training_app.api.PlantApi;
 import com.qa_training_app.utils.Check;
 import com.qa_training_app.utils.Json;
 import com.qa_training_app.utils.SalesContext;
@@ -17,16 +17,16 @@ import java.util.List;
 public class PlantsApiSteps {
 
     private final SalesContext context;
-    private final PlantsApi plantsApi;
+    private final PlantApi plantApi;
 
     public PlantsApiSteps(SalesContext context) {
         this.context = context;
-        this.plantsApi = new PlantsApi(context.adminRequest());
+        this.plantApi = new PlantApi(context.adminRequest());
     }
 
     @When("the Admin asks for the plants in stock")
     public void askForPlantsInStock() {
-        context.setResponse(plantsApi.plantsInStock());
+        context.setResponse(plantApi.inStock());
     }
 
     /** The database can hold more plants than the test needs, so we look only at the expected ones. */

@@ -5,7 +5,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.microsoft.playwright.APIResponse;
-import com.qa_training_app.api.M1Api;
+import com.qa_training_app.api.CategoryApi;
+import com.qa_training_app.utils.ApiSessions;
 import com.qa_training_app.utils.Check;
 import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.en.Given;
@@ -22,7 +23,7 @@ public class CategoryApiSteps {
 
     private final TestContext context;
     private APIResponse response;
-    private M1Api api;
+    private CategoryApi api;
 
     public CategoryApiSteps(TestContext context) {
         this.context = context;
@@ -30,7 +31,7 @@ public class CategoryApiSteps {
 
     @Given("the M1 admin is logged in through the API")
     public void logIn() {
-        api = M1Api.logIn(context.playwright);
+        api = new CategoryApi(ApiSessions.asAdmin(context.playwright));
     }
 
     @Given("a main category named {string} exists")
@@ -105,11 +106,11 @@ public class CategoryApiSteps {
             for (JsonObject child : all) {
                 if (child.has("parentId") && !child.get("parentId").isJsonNull()
                         && child.get("parentId").getAsLong() == id) {
-                    APIResponse deletedChild = api.deleteCategory(child.get("id").getAsLong());
+                    APIResponse deletedChild = api.delete(child.get("id").getAsLong());
                     Check.isTrue(deletedChild.ok(), "Could not delete sub-category: " + deletedChild.text());
                 }
             }
-            APIResponse deleted = api.deleteCategory(id);
+            APIResponse deleted = api.delete(id);
             Check.isTrue(deleted.ok(), "Could not delete category " + name + ": " + deleted.text());
         }
     }
@@ -186,7 +187,7 @@ public class CategoryApiSteps {
 
     /** Returns the category names on a given 1-based page (size 10, default ID ascending order). */
     public List<String> pageNames(int page) {
-        APIResponse listed = api.listCategories(page, 10);
+        APIResponse listed = api.list(page, 10);
         Check.areEqual(200, listed.status(), "Listing category page " + page);
         List<String> names = new ArrayList<>();
         body(listed).getAsJsonObject("data").getAsJsonArray("content")
@@ -196,7 +197,7 @@ public class CategoryApiSteps {
 
     /** Returns the total number of categories currently stored in the database. */
     public int totalCategoryCount() {
-        APIResponse listed = api.listCategories(1, 1);
+        APIResponse listed = api.list(1, 1);
         Check.areEqual(200, listed.status(), "Counting categories");
         return body(listed).getAsJsonObject("data").get("totalElements").getAsInt();
     }
@@ -205,7 +206,7 @@ public class CategoryApiSteps {
         List<JsonObject> all = new ArrayList<>();
         int page = 1;
         while (true) {
-            APIResponse listed = api.listCategories(page, 100);
+            APIResponse listed = api.list(page, 100);
             Check.areEqual(200, listed.status(), "Listing categories page " + page);
             JsonObject data = body(listed).getAsJsonObject("data");
             data.getAsJsonArray("content").forEach(e -> all.add(e.getAsJsonObject()));

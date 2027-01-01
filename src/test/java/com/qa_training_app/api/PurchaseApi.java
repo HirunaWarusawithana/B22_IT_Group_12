@@ -11,7 +11,8 @@ public class PurchaseApi {
     private static final String PATH = "/api/client/purchases";
 
     private final APIRequestContext request;
-
+    
+    /** @param request requests that already carry the Client token, for example from ApiSessions.asClient */
     public PurchaseApi(APIRequestContext request) {
         this.request = request;
     }
