@@ -30,6 +30,14 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- Seeds the isolated M4 test schema. Matches the driver in the training app. -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.3.0</version>
+            <scope>test</scope>
+        </dependency>
+
         <!-- Controls the browser and sends API requests -->
         <dependency>
             <groupId>com.microsoft.playwright</groupId>

@@ -73,6 +73,10 @@ public final class AppServer {
         }
     }
 
+    public static boolean startedByTests() {
+        return process != null && process.isAlive();
+    }
+
     private static Path findJar() throws IOException {
         try (Stream<Path> files = Files.list(APP_FOLDER)) {
             List<Path> jars = files.filter(f -> f.toString().endsWith(".jar")).toList();
