@@ -1,261 +1,303 @@
 package com.qa_training_app.utils;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.APIRequest;
 import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.APIResponse;
 import com.qa_training_app.api.AdminAuthApi;
 import com.qa_training_app.api.CategoryApi;
+import com.qa_training_app.api.ClientAuthApi;
+import com.qa_training_app.api.ClientRegistrationApi;
 import com.qa_training_app.api.DashboardAndUsersApi;
 import com.qa_training_app.api.PlantApi;
 import com.qa_training_app.api.SaleApi;
-import org.yaml.snakeyaml.LoaderOptions;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
+import com.qa_training_app.api.SalesApi;
+import com.qa_training_app.config.Config;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.zip.ZipFile;
+import java.util.function.IntFunction;
+import java.util.function.LongFunction;
 
-/** Builds test data through the app and isolates the scenarios that depend on exact totals. */
-public class DashboardAndUsersFixture implements AutoCloseable {
-
-    private static final String SCHEMA = "qa_training_m4_suite";
-    private static final LocalDateTime BASE_DATE = LocalDateTime.of(2026, 11, 25, 19, 0);
-    private static final LocalDateTime ALOE_PURCHASED_AT = BASE_DATE.plusDays(1).plusMinutes(17);
-    public static final LocalDateTime MINT_SOLD_AT = BASE_DATE.plusDays(1).plusMinutes(15);
-    private static AppServer app;
-    private static Settings settings;
+/** Creates scenario-specific data through the shared app's APIs. */
+public class DashboardAndUsersFixture {
 
     private final TestContext context;
-    private Connection connection;
+    private final String suffix = UUID.randomUUID().toString().substring(0, 8);
+    private final String searchKey = "m4" + suffix;
+    private final String password = "Test!5" + suffix;
+    private final Map<String, JsonObject> clients = new HashMap<>();
+    private final Map<String, Long> plants = new HashMap<>();
+    private final Map<String, Instant> purchaseDates = new HashMap<>();
+    private final LinkedList<Long> categories = new LinkedList<>();
+    private final List<Long> sales = new ArrayList<>();
     private APIRequestContext publicRequests;
     private APIRequestContext adminRequests;
-    private String adminToken;
+    private JsonObject admin;
+    private JsonObject baseline;
+    private long succulent;
 
     public DashboardAndUsersFixture(TestContext context) {
         this.context = context;
     }
 
-    public void open() throws Exception {
-        startApp();
-        context.baseUrl = app.baseUrl();
-        connection = settings.connectToSchema();
-        try {
-            if (!SCHEMA.equals(connection.getCatalog())
-                    || readLong("SELECT GET_LOCK('qa_training_m4_suite:scenario', 60)") != 1) {
-                throw new SQLException("Could not lock the dedicated Dashboard and User Management test schema.");
-            }
-            resetData();
-        } catch (SQLException | RuntimeException error) {
-            try {
-                close();
-            } catch (SQLException closeError) {
-                error.addSuppressed(closeError);
-            }
-            throw error;
-        }
+    public String searchKey() {
+        return searchKey;
     }
 
-    private static synchronized void startApp() throws Exception {
-        if (app != null) {
-            return;
-        }
-        Settings local = Settings.load();
-        local.ensureSchema();
-        app = AppServer.startIsolated(local.jdbcUrl(), Map.of(
-                "SPRING_DATASOURCE_USERNAME", local.databaseUsername(),
-                "SPRING_DATASOURCE_PASSWORD", local.databasePassword()));
-        settings = local;
+    public String username(String name) {
+        return name + "_" + searchKey;
     }
 
-    public static synchronized void stopApp() {
-        if (app != null) {
-            app.close();
-            app = null;
-            settings = null;
-        }
-    }
-
-    /** The app has no API for removing clients and restoring the default-account baseline. */
-    private void resetData() throws SQLException {
-        connection.setAutoCommit(false);
-        try {
-            userId("user");
-            userId(adminUsername());
-            execute("DELETE FROM sales");
-            execute("DELETE FROM plants");
-            execute("DELETE FROM categories WHERE parent_id IS NOT NULL");
-            execute("DELETE FROM categories");
-            execute("DELETE FROM revoked_tokens");
-            execute("DELETE FROM users WHERE role = 'CLIENT' AND username <> 'user'");
-            execute("UPDATE users SET status = 'ACTIVE', token_version = token_version + 1, created_at = ? "
-                    + "WHERE role = 'CLIENT' AND username = 'user'", BASE_DATE.minusDays(2));
-            connection.commit();
-        } catch (SQLException | RuntimeException error) {
-            connection.rollback();
-            throw error;
-        } finally {
-            connection.setAutoCommit(true);
-        }
-    }
-
-    public String adminUsername() {
-        return settings.adminUsername();
-    }
-
-    public String adminPassword() {
-        return settings.adminPassword();
+    public String plantName(String name) {
+        return name + " " + searchKey;
     }
 
     public String clientPassword() {
-        return settings.clientPassword();
+        return password;
+    }
+
+    public long adminId() {
+        adminToken();
+        return admin.getAsJsonObject("user").get("id").getAsLong();
     }
 
     public String adminToken() {
-        if (adminToken == null) {
-            APIResponse login = new AdminAuthApi(publicRequests()).login(adminUsername(), adminPassword());
-            adminToken = token(login, "Admin");
+        if (admin == null) {
+            APIResponse login = new AdminAuthApi(publicRequests()).login(Config.adminUsername(), Config.adminPassword());
+            admin = data(login, 200, "sign in as Admin");
         }
-        return adminToken;
+        return admin.get("token").getAsString();
     }
 
     public String clientToken() {
-        return token(fixtureApi().loginClient("user", clientPassword()), "Client");
+        APIResponse login = new ClientAuthApi(publicRequests()).login(username("shopper"), password);
+        return data(login, 200, "sign in as the fixture Client").get("token").getAsString();
     }
 
-    private String token(APIResponse login, String role) {
-        String token = data(login, 200, "sign in as the test " + role).get("token").getAsString();
-        Check.isTrue(!token.isBlank(), role + " login returned an empty token");
-        return token;
+    public JsonObject baseline() {
+        return baseline;
     }
 
-    public void seedClients() throws SQLException {
-        registerClient("zoo_m4", "Zoo M4", "zoo@m4.example", BASE_DATE.minusDays(1));
-        registerClient("amber_m4", "Amber M4", "amber@maple-m4.example", BASE_DATE);
-        deactivateClient("amber_m4");
-    }
-
-    public void addPaginationClients() throws SQLException {
-        for (int i = 1; i <= 8; i++) {
-            String username = "m4page%02d".formatted(i);
-            registerClient(username, "Page Client " + i, username + "@m4.example", BASE_DATE.plusMinutes(i));
+    private void rememberDashboard() {
+        if (baseline == null) {
+            baseline = data(api().dashboardSummary(adminToken()), 200, "read the initial Dashboard");
         }
     }
 
-    private void registerClient(String username, String fullName, String email, LocalDateTime createdAt)
-            throws SQLException {
-        String password = "Test!5" + UUID.randomUUID().toString().substring(0, 12);
-        APIResponse response = fixtureApi().registerClient(fullName, email, username, password);
-        data(response, 201, "register test Client " + username);
-        execute("UPDATE users SET created_at = ? WHERE username = ?", createdAt, username);
+    public void seedClients() {
+        registerShopper();
+        registerClient("zoo", "Zoo M4", "zoo");
+        registerClient("amber", "Amber M4", "maple");
+        deactivateClient("amber");
     }
 
-    public void seedInventoryAndSales() throws SQLException {
-        CategoryApi categories = new CategoryApi(adminRequests());
-        long indoor = createCategory(categories, "Indoor", null);
-        long outdoor = createCategory(categories, "Outdoor", null);
-        long succulent = createCategory(categories, "Succulent", indoor);
-        long ferns = createCategory(categories, "Ferns", indoor);
-        long herbs = createCategory(categories, "Herbs", outdoor);
+    public void addPaginationClients() {
+        for (int i = 1; i <= 8; i++) {
+            String name = "page%02d".formatted(i);
+            registerClient(name, "Page Client " + i, name);
+        }
+    }
+
+    public void registerShopper() {
+        rememberDashboard();
+        if (!clients.containsKey("shopper")) {
+            registerClient("shopper", "M4 Shopper", "shopper");
+        }
+    }
+
+    private void registerClient(String name, String fullName, String emailPrefix) {
+        APIResponse response = new ClientRegistrationApi(publicRequests()).register(fullName, emailPrefix + "-" + searchKey + "@example.com",
+                username(name), password);
+        clients.put(name, data(response, 201, "register fixture Client " + name));
+    }
+
+    public long userId(String name) {
+        return clients.get(name).get("id").getAsLong();
+    }
+
+    public Instant registeredAt(String name) {
+        return Instant.parse(clients.get(name).get("registeredAt").getAsString());
+    }
+
+    public void seedInventoryAndSales() {
+        registerShopper();
+        long indoor = createCategory("I", null);
+        long outdoor = createCategory("O", null);
+        succulent = createCategory("S", indoor);
+        long ferns = createCategory("F", indoor);
+        long herbs = createCategory("H", outdoor);
         long aloe = createPlant("Aloe Vera", succulent, "12.50", 20);
         createPlant("Jade Plant", succulent, "8.50", 3);
         createPlant("Boston Fern", ferns, "8.00", 0);
         createPlant("Basil", herbs, "4.20", 5);
-        long mint = createPlant("Mint", herbs, "3.20", 4);
+        createPlant("Mint", herbs, "3.20", 4);
 
-        APIResponse sale = new SaleApi(adminRequests()).create(aloe, 2);
-        setSaleDate(data(sale, 201, "create the Aloe Vera Admin sale"), MINT_SOLD_AT.minusMinutes(3));
-        buyPlant(mint, MINT_SOLD_AT);
-        // Restore the scenario's current-stock preconditions after recording its historical sales.
+        recordSale(data(new SaleApi(adminRequests()).create(aloe, 2), 201, "create the Admin sale"));
+        buyPlant("Mint", 1);
+        // Restore the stock levels the Dashboard scenario needs after recording the two sales.
         setStock("Aloe Vera", 20);
         setStock("Mint", 4);
     }
 
     public void seedPremiumPlant() {
-        CategoryApi categories = new CategoryApi(adminRequests());
-        long succulent = -1;
-        APIResponse response = categories.subCategories();
-        Check.areEqual(200, response.status(), "Read fixture sub-categories");
-        for (var item : Json.body(response).getAsJsonArray("data")) {
-            JsonObject category = item.getAsJsonObject();
-            if ("Succulent".equals(category.get("name").getAsString())) {
-                succulent = category.get("id").getAsLong();
-                break;
-            }
-        }
-        Check.isTrue(succulent > 0, "The Succulent fixture category is missing");
         createPlant("Premium Aloe", succulent, "1250.00", 10);
     }
 
-    public void setStock(String plant, int quantity) throws SQLException {
+    public void setStock(String plant, int quantity) {
         long id = plantId(plant);
-        PlantApi plants = new PlantApi(adminRequests());
-        JsonObject saved = data(plants.get(id), 200, "read fixture plant " + plant);
-        data(plants.update(id, Map.of(
+        PlantApi plantApi = new PlantApi(adminRequests());
+        JsonObject saved = data(plantApi.get(id), 200, "read fixture plant " + plant);
+        data(plantApi.update(id, Map.of(
                 "name", saved.get("name").getAsString(),
                 "categoryId", saved.get("categoryId").getAsLong(),
                 "price", saved.get("price").getAsBigDecimal(),
                 "quantity", quantity)), 200, "set fixture stock for " + plant);
     }
 
-    public long stock(String plant) throws SQLException {
-        PlantApi plants = new PlantApi(adminRequests());
-        return data(plants.get(plantId(plant)), 200, "read fixture stock for " + plant).get("quantity").getAsLong();
+    public long stock(String plant) {
+        return data(new PlantApi(adminRequests()).get(plantId(plant)), 200, "read stock for " + plant)
+                .get("quantity").getAsLong();
     }
 
-    public void seedPurchasesForInactiveClient() throws SQLException {
-        buyPlant(plantId("Aloe Vera"), ALOE_PURCHASED_AT);
+    public void seedPurchasesForInactiveClient() {
+        buyPlant("Aloe Vera", 1);
         setStock("Aloe Vera", 20);
-        deactivateClient("user");
+        deactivateClient("shopper");
     }
 
-    private void deactivateClient(String username) throws SQLException {
-        data(fixtureApi().changeUserStatus(adminToken(), userId(username), "deactivate"), 200,
-                "deactivate fixture Client " + username);
+    private void deactivateClient(String name) {
+        data(api().changeUserStatus(adminToken(), userId(name), "deactivate"), 200,
+                "deactivate fixture Client " + name);
     }
 
-    private void buyPlant(long plantId, LocalDateTime soldAt) throws SQLException {
-        APIResponse purchase = fixtureApi().purchase(clientToken(), plantId, 1);
-        setSaleDate(data(purchase, 201, "create a fixture purchase"), soldAt);
+    public void buyPlant(String plant, int quantity) {
+        JsonObject purchase = data(api().purchase(clientToken(), plantId(plant), quantity), 201, "buy " + plant);
+        recordSale(purchase);
+        purchaseDates.put(plant, Instant.parse(purchase.get("purchaseDate").getAsString()));
     }
 
-    private void setSaleDate(JsonObject sale, LocalDateTime soldAt) throws SQLException {
-        // The sale endpoints always use the current time. Set dates needed by the Sri Lanka time checks.
-        execute("UPDATE sales SET sold_at = ? WHERE id = ?", soldAt, sale.get("id").getAsLong());
+    public Instant purchaseDate(String plant) {
+        return purchaseDates.get(plant);
     }
 
-    private long createCategory(CategoryApi categories, String name, Long parent) {
-        return data(categories.create(name, parent), 201, "create fixture category " + name).get("id").getAsLong();
+    private void recordSale(JsonObject sale) {
+        sales.add(sale.get("id").getAsLong());
+    }
+
+    private long createCategory(String code, Long parent) {
+        APIResponse created = new CategoryApi(adminRequests()).create(code + suffix, parent);
+        long id = data(created, 201, "create fixture category").get("id").getAsLong();
+        categories.addFirst(id); // Remove sub-categories before their parents.
+        return id;
     }
 
     private long createPlant(String name, long category, String price, int stock) {
         APIResponse created = new PlantApi(adminRequests()).create(Map.of(
-                "name", name, "categoryId", category, "price", new BigDecimal(price), "quantity", stock));
-        return data(created, 201, "create fixture plant " + name).get("id").getAsLong();
+                "name", plantName(name), "categoryId", category, "price", new BigDecimal(price), "quantity", stock));
+        long id = data(created, 201, "create fixture plant " + name).get("id").getAsLong();
+        plants.put(name, id);
+        return id;
     }
 
-    private DashboardAndUsersApi fixtureApi() {
+    public long plantId(String name) {
+        return plants.get(name);
+    }
+
+    public Totals totalsFromLists() {
+        CategoryApi categoryApi = new CategoryApi(adminRequests());
+        int main = arraySize(categoryApi.mainCategories());
+        int sub = arraySize(categoryApi.subCategories());
+        List<JsonObject> allPlants = readPages(page -> new PlantApi(adminRequests()).list(page));
+        int lowStock = (int) allPlants.stream().filter(plant -> plant.get("quantity").getAsInt() < 5).count();
+        List<JsonObject> allSales = readPages(page -> new SalesApi(adminRequests()).list(page));
+        BigDecimal revenue = allSales.stream().map(sale -> sale.get("totalPrice").getAsBigDecimal())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        int active = clientCount("ACTIVE");
+        int inactive = clientCount("INACTIVE");
+        return new Totals(main, sub, allPlants.size(), lowStock, allSales.size(), revenue, active, inactive);
+    }
+
+    private int clientCount(String status) {
+        return data(api().listUsers(adminToken(), Map.of("status", status, "size", "1")), 200, "count Clients")
+                .get("totalElements").getAsInt();
+    }
+
+    private int arraySize(APIResponse response) {
+        Check.areEqual(200, response.status(), "Read categories");
+        return Json.body(response).getAsJsonArray("data").size();
+    }
+
+    private List<JsonObject> readPages(IntFunction<APIResponse> request) {
+        List<JsonObject> rows = new ArrayList<>();
+        int pages;
+        int page = 1;
+        do {
+            JsonObject result = data(request.apply(page), 200, "read list page " + page);
+            for (JsonElement element : result.getAsJsonArray("content")) {
+                rows.add(element.getAsJsonObject());
+            }
+            pages = result.get("totalPages").getAsInt();
+        } while (++page <= pages);
+        return rows;
+    }
+
+    public void cleanUp() {
+        if (sales.isEmpty() && plants.isEmpty() && categories.isEmpty()) {
+            return;
+        }
+        List<String> failures = new ArrayList<>();
+        SalesApi salesApi = new SalesApi(adminRequests());
+        // The sell form navigates on success. Find its sale by this scenario's unique plant.
+        Long premiumPlant = plants.get("Premium Aloe");
+        if (premiumPlant != null) {
+            try {
+                JsonObject result = data(salesApi.searchSales(plantName("Premium Aloe")), 200, "find the browser sale");
+                for (JsonElement element : result.getAsJsonArray("content")) {
+                    JsonObject sale = element.getAsJsonObject();
+                    if (sale.get("plantId").getAsLong() == premiumPlant
+                            && "ADMIN".equals(sale.get("customerType").getAsString())) {
+                        recordSale(sale);
+                    }
+                }
+            } catch (AssertionError | RuntimeException error) {
+                failures.add("Could not find the sale created in the browser: " + error.getMessage());
+            }
+        }
+        remove(sales, salesApi::deleteSale, failures);
+        remove(plants.values(), new PlantApi(adminRequests())::delete, failures);
+        remove(categories, new CategoryApi(adminRequests())::delete, failures);
+        Check.isTrue(failures.isEmpty(), String.join("\n", failures));
+    }
+
+    private void remove(Iterable<Long> ids, LongFunction<APIResponse> delete, List<String> failures) {
+        for (long id : ids) {
+            try {
+                APIResponse response = delete.apply(id);
+                if (!response.ok() && response.status() != 404) {
+                    failures.add("Could not remove fixture record: " + response.url() + " returned " + response.status());
+                }
+            } catch (RuntimeException error) {
+                failures.add("Could not remove fixture record " + id + ": " + error.getMessage());
+            }
+        }
+    }
+
+    private DashboardAndUsersApi api() {
         return new DashboardAndUsersApi(publicRequests());
     }
 
     private APIRequestContext publicRequests() {
         if (publicRequests == null) {
             publicRequests = context.request != null ? context.request : context.playwright.request()
-                    .newContext(new APIRequest.NewContextOptions().setBaseURL(context.baseUrl));
+                    .newContext(new APIRequest.NewContextOptions().setBaseURL(Config.baseUrl()));
         }
         return publicRequests;
     }
@@ -263,142 +305,18 @@ public class DashboardAndUsersFixture implements AutoCloseable {
     private APIRequestContext adminRequests() {
         if (adminRequests == null) {
             adminRequests = context.playwright.request().newContext(new APIRequest.NewContextOptions()
-                    .setBaseURL(context.baseUrl).setExtraHTTPHeaders(Map.of("Authorization", "Bearer " + adminToken())));
+                    .setBaseURL(Config.baseUrl()).setExtraHTTPHeaders(Map.of("Authorization", "Bearer " + adminToken())));
         }
         return adminRequests;
     }
 
     private JsonObject data(APIResponse response, int expected, String action) {
-        Check.areEqual(expected, response.status(), "Setup could not " + action);
+        Check.areEqual(expected, response.status(), "Could not " + action);
         JsonObject body = Json.body(response);
-        Check.areEqual(true, body.get("success").getAsBoolean(), "Setup could not " + action);
+        Check.areEqual(true, body.get("success").getAsBoolean(), "Could not " + action);
         return body.getAsJsonObject("data");
     }
 
-    public long userId(String username) throws SQLException {
-        return readLong("SELECT id FROM users WHERE username = ?", username);
-    }
-
-    public long plantId(String name) throws SQLException {
-        return readLong("SELECT id FROM plants WHERE name = ?", name);
-    }
-
-    private long readLong(String sql, Object... parameters) throws SQLException {
-        try (PreparedStatement statement = prepare(sql, parameters);
-             ResultSet rows = statement.executeQuery()) {
-            if (!rows.next()) {
-                throw new SQLException("Required Dashboard and User Management test data is missing.");
-            }
-            return rows.getLong(1);
-        }
-    }
-
-    private void execute(String sql, Object... parameters) throws SQLException {
-        try (PreparedStatement statement = prepare(sql, parameters)) {
-            statement.executeUpdate();
-        }
-    }
-
-    private PreparedStatement prepare(String sql, Object... parameters) throws SQLException {
-        PreparedStatement statement = connection.prepareStatement(sql);
-        for (int i = 0; i < parameters.length; i++) {
-            statement.setObject(i + 1, parameters[i]);
-        }
-        return statement;
-    }
-
-    @Override
-    public void close() throws SQLException {
-        if (connection != null) {
-            connection.close();
-            connection = null;
-        }
-    }
-
-    private record Settings(String jdbcUrl, String serverUrl, String databaseUsername, String databasePassword,
-                            String adminUsername, String adminPassword, String clientPassword) {
-
-        static Settings load() throws IOException {
-            Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
-            Object local;
-            Path file = Path.of("app", "application.yml");
-            try (InputStream input = Files.newInputStream(file)) {
-                local = yaml.load(input);
-            }
-            Object defaults;
-            try (ZipFile jar = new ZipFile(AppServer.applicationJar().toFile());
-                 InputStream input = jar.getInputStream(jar.getEntry("BOOT-INF/classes/application.yml"))) {
-                defaults = yaml.load(input);
-            }
-            String configuredUrl = setting("SPRING_DATASOURCE_URL", local, null, "spring.datasource.url");
-            if (!configuredUrl.startsWith("jdbc:mysql://")) {
-                throw new IllegalArgumentException("Set a local MySQL JDBC URL in app/application.yml.");
-            }
-            URI uri = URI.create(configuredUrl.substring("jdbc:".length()));
-            String host = uri.getHost();
-            if (!("localhost".equals(host) || "127.0.0.1".equals(host)) || uri.getUserInfo() != null) {
-                throw new IllegalArgumentException("Dashboard and User Management tests require a local MySQL server.");
-            }
-            int port = uri.getPort() == -1 ? 3306 : uri.getPort();
-            String server = "jdbc:mysql://" + host + ":" + port + "/";
-            String client = setting("APP_SEED_CLIENT_USERNAME", local, defaults, "app.seed.client.username");
-            Check.areEqual("user", client, "Configured default Client username");
-            return new Settings(server + SCHEMA + "?serverTimezone=UTC", server,
-                    setting("SPRING_DATASOURCE_USERNAME", local, null, "spring.datasource.username"),
-                    setting("SPRING_DATASOURCE_PASSWORD", local, null, "spring.datasource.password"),
-                    setting("QA_ADMIN_USERNAME", local, defaults, "app.seed.admin.username"),
-                    setting("QA_ADMIN_PASSWORD", local, defaults, "app.seed.admin.password"),
-                    setting("QA_CLIENT_PASSWORD", local, defaults, "app.seed.client.password"));
-        }
-
-        private static String setting(String environmentName, Object local, Object defaults, String key) {
-            String override = System.getenv(environmentName);
-            if (override != null) {
-                return override;
-            }
-            Object value = valueAt(local, key);
-            if (value == null) {
-                value = valueAt(defaults, key);
-            }
-            if (value == null) {
-                throw new IllegalStateException("Set " + key + " in app/application.yml.");
-            }
-            return value.toString();
-        }
-
-        private static Object valueAt(Object node, String path) {
-            for (String key : path.split("\\.")) {
-                if (!(node instanceof Map<?, ?> map)) {
-                    return null;
-                }
-                node = map.get(key);
-            }
-            return node;
-        }
-
-        Connection connectToSchema() throws SQLException {
-            return DriverManager.getConnection(jdbcUrl, databaseUsername, databasePassword);
-        }
-
-        void ensureSchema() throws SQLException {
-            try {
-                connectToSchema().close();
-            } catch (SQLException error) {
-                if (error.getErrorCode() != 1049) {
-                    throw schemaError(error);
-                }
-                try (Connection connection = DriverManager.getConnection(serverUrl, databaseUsername, databasePassword);
-                     Statement statement = connection.createStatement()) {
-                    statement.execute("CREATE DATABASE IF NOT EXISTS " + SCHEMA);
-                } catch (SQLException createError) {
-                    throw schemaError(createError);
-                }
-            }
-        }
-
-        private SQLException schemaError(SQLException cause) {
-            return new SQLException("Cannot open the dedicated " + SCHEMA + " schema. Check local MySQL and "
-                    + "grant the database user in app/application.yml access to this schema.", cause);
-        }
-    }
+    public record Totals(int mainCategories, int subCategories, int plants, int lowStock, int sales,
+                         BigDecimal revenue, int activeClients, int inactiveClients) {}
 }

@@ -56,27 +56,28 @@ public class AdminDashboardPage {
         page.waitForURL(url -> !"/admin/dashboard".equals(URI.create(url).getPath()));
     }
 
-    public int mainCategoriesInList() {
-        return (int) listRows("categories").locator(".category-parent").allInnerTexts().stream()
-                .filter("—"::equals).count();
+    public ListCounts listCounts(String list, String matchingCell) {
+        Locator rows = page.locator("#" + list + "-body tr[data-id]");
+        Locator pagination = page.locator("#pagination");
+        Locator next = pagination.getByRole(AriaRole.BUTTON,
+                new Locator.GetByRoleOptions().setName("Next page").setExact(true));
+        int total = 0;
+        int matching = 0;
+        int currentPage = 1;
+        while (true) {
+            rows.first().waitFor();
+            total += rows.count();
+            if (matchingCell != null) {
+                matching += rows.filter(new Locator.FilterOptions().setHas(page.locator(matchingCell))).count();
+            }
+            if (next.count() == 0 || next.isDisabled()) {
+                return new ListCounts(total, matching);
+            }
+            next.click();
+            pagination.locator("[aria-current=page]").filter(new Locator.FilterOptions()
+                    .setHasText(Pattern.compile("^" + (++currentPage) + "$"))).waitFor();
+        }
     }
 
-    public int listCount(String list) {
-        return listRows(list).count();
-    }
-
-    public int clientsWithStatusInList(String status) {
-        return listRows("users").locator(".user-status")
-                .filter(new Locator.FilterOptions().setHasText(Pattern.compile("^" + status + "$"))).count();
-    }
-
-    public int lowStockPlantsInList() {
-        return listRows("plants").filter(new Locator.FilterOptions().setHas(page.locator(".badge-low"))).count();
-    }
-
-    private Locator listRows(String list) {
-        Locator records = page.locator("#" + list + "-body tr[data-id]");
-        records.first().waitFor();
-        return records;
-    }
+    public record ListCounts(int total, int matching) {}
 }

@@ -1,7 +1,9 @@
 package com.qa_training_app.steps.ui;
 
+import com.google.gson.JsonObject;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Page;
+import com.qa_training_app.config.Config;
 import com.qa_training_app.pages.AdminDashboardPage;
 import com.qa_training_app.pages.AdminLoginPage;
 import com.qa_training_app.pages.AdminSalesPage;
@@ -14,21 +16,21 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-import java.sql.SQLException;
-import java.time.LocalDateTime;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 public class DashboardAndUsersUiSteps {
 
+    private static final DateTimeFormatter SRI_LANKA_DATE = DateTimeFormatter
+            .ofPattern("dd MMM uuuu", Locale.UK).withZone(ZoneId.of("Asia/Colombo"));
     private static final DateTimeFormatter SRI_LANKA_TIME = DateTimeFormatter
-            .ofPattern("dd MMM uuuu, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Asia/Colombo"));
+            .ofPattern("dd MMM uuuu, HH:mm", Locale.UK).withZone(ZoneId.of("Asia/Colombo"));
 
     private final TestContext context;
     private final DashboardAndUsersFixture fixture;
@@ -52,7 +54,7 @@ public class DashboardAndUsersUiSteps {
 
     @When("I sign in with the configured Admin account")
     public void signIn() {
-        loginPage.logIn(fixture.adminUsername(), fixture.adminPassword());
+        loginPage.logIn(Config.adminUsername(), Config.adminPassword());
         dashboardPage = new AdminDashboardPage(context.page);
     }
 
@@ -79,22 +81,41 @@ public class DashboardAndUsersUiSteps {
         }
     }
 
-    @Then("the Dashboard displays these summary values")
+    @Then("the Dashboard displays these increases over its initial totals")
     public void checkMetrics(Map<String, String> metrics) {
+        Map<String, List<String>> fields = Map.of(
+                "main-categories", List.of("categories", "mainCategories"),
+                "sub-categories", List.of("categories", "subCategories"),
+                "total-plants", List.of("plants", "total"),
+                "low-stock", List.of("plants", "lowStock"),
+                "total-sales", List.of("sales", "total"),
+                "total-revenue", List.of("sales", "revenue"),
+                "total-users", List.of("users", "total"),
+                "active-users", List.of("users", "active"),
+                "inactive-users", List.of("users", "inactive"));
+        JsonObject baseline = fixture.baseline();
         for (Map.Entry<String, String> metric : metrics.entrySet()) {
-            Check.areEqual(metric.getValue(), dashboardPage.metric(metric.getKey()), "Dashboard " + metric.getKey());
+            String key = metric.getKey();
+            List<String> field = fields.get(key);
+            BigDecimal original = baseline.getAsJsonObject(field.get(0)).get(field.get(1)).getAsBigDecimal();
+            BigDecimal expected = original.add(new BigDecimal(metric.getValue()));
+            NumberFormat format = NumberFormat.getNumberInstance(Locale.US);
+            if ("total-revenue".equals(key)) {
+                format.setMinimumFractionDigits(2);
+                format.setMaximumFractionDigits(2);
+            }
+            Check.areEqual(format.format(expected), dashboardPage.metric(key), "Dashboard " + key);
         }
     }
 
     @When("I record an Admin sale of {int} {string} and reload the Dashboard")
-    public void sellPlant(int quantity, String plant) throws SQLException {
+    public void sellPlant(int quantity, String plant) {
         new AdminSalesPage(context.page).sellPlant(fixture.plantId(plant), quantity);
         dashboardPage.open();
-        dashboardPage.reload();
     }
 
     @When("the M4 fixture stock of {string} changes to {int} and I reload the Dashboard")
-    public void changeStock(String plant, int quantity) throws SQLException {
+    public void changeStock(String plant, int quantity) {
         fixture.setStock(plant, quantity);
         dashboardPage.reload();
     }
@@ -124,19 +145,21 @@ public class DashboardAndUsersUiSteps {
             } else {
                 switch (link.list()) {
                     case "categories" -> {
-                        int listedMain = dashboardPage.mainCategoriesInList();
-                        compare(differences, "Main categories", main, listedMain);
-                        compare(differences, "Sub-categories", sub, dashboardPage.listCount("categories") - listedMain);
+                        var counts = dashboardPage.listCounts("categories", ".category-parent span:text-is('—')");
+                        compare(differences, "Main categories", main, counts.matching());
+                        compare(differences, "Sub-categories", sub, counts.total() - counts.matching());
                     }
                     case "plants" -> {
-                        compare(differences, "Plants", plants, dashboardPage.listCount("plants"));
-                        compare(differences, "Low-stock plants", low, dashboardPage.lowStockPlantsInList());
+                        var counts = dashboardPage.listCounts("plants", ".badge-low");
+                        compare(differences, "Plants", plants, counts.total());
+                        compare(differences, "Low-stock plants", low, counts.matching());
                     }
-                    case "sales" -> compare(differences, "Sales", sales, dashboardPage.listCount("sales"));
+                    case "sales" -> compare(differences, "Sales", sales, dashboardPage.listCounts("sales", null).total());
                     case "users" -> {
-                        compare(differences, "Clients", users, dashboardPage.listCount("users"));
-                        compare(differences, "Active Clients", active, dashboardPage.clientsWithStatusInList("Active"));
-                        compare(differences, "Inactive Clients", inactive, dashboardPage.clientsWithStatusInList("Inactive"));
+                        var counts = dashboardPage.listCounts("users", ".user-status .status-active");
+                        compare(differences, "Clients", users, counts.total());
+                        compare(differences, "Active Clients", active, counts.matching());
+                        compare(differences, "Inactive Clients", inactive, counts.total() - counts.matching());
                     }
                 }
             }
@@ -145,7 +168,7 @@ public class DashboardAndUsersUiSteps {
     }
 
     private int metric(String key) {
-        return Integer.parseInt(dashboardPage.metric(key));
+        return Integer.parseInt(dashboardPage.metric(key).replace(",", ""));
     }
 
     private void compare(List<String> differences, String label, int expected, int actual) {
@@ -161,9 +184,15 @@ public class DashboardAndUsersUiSteps {
         users.open();
     }
 
+    @When("I open User Management for the M4 fixture Clients")
+    public void openFixtureUsers() {
+        users = new UserManagementPage(context.page);
+        users.open("/admin/users?search=" + fixture.searchKey());
+    }
+
     @When("I open User Management with out-of-range page {int}")
     public void openOutOfRangePage(int pageNumber) {
-        users.open("/admin/users?page=" + pageNumber);
+        users.open("/admin/users?search=" + fixture.searchKey() + "&page=" + pageNumber);
     }
 
     @Then("User Management shows the required Client columns")
@@ -174,7 +203,8 @@ public class DashboardAndUsersUiSteps {
 
     @Then("User Management lists the Clients {string} in order")
     public void checkUsernames(String usernames) {
-        Check.areEqual(List.of(usernames.split(", ")), users.usernames(), "Displayed Clients");
+        List<String> expected = List.of(usernames.split(", ")).stream().map(fixture::username).toList();
+        Check.areEqual(expected, users.usernames(), "Displayed Clients");
     }
 
     @When("I select User Management page {int}")
@@ -188,14 +218,15 @@ public class DashboardAndUsersUiSteps {
         Check.areEqual(summary, users.summary(), "List summary");
     }
 
-    @Then("User Management shows {string} as the registration date for {string}")
-    public void checkRegistrationDate(String date, String username) {
-        Check.areEqual(date, users.registeredDate(username), "Registration date for " + username);
+    @Then("User Management shows the Sri Lanka registration date for {string}")
+    public void checkRegistrationDate(String name) {
+        String expected = SRI_LANKA_DATE.format(fixture.registeredAt(name));
+        Check.areEqual(expected, users.registeredDate(fixture.username(name)), "Registration date for " + name);
     }
 
     @Then("Client {string} has the {string} badge and only the {string} action")
     public void checkClientRow(String username, String status, String action) {
-        checkClientRowNow(username, status, action);
+        checkClientRowNow(fixture.username(username), status, action);
     }
 
     @Then("the user search placeholder is {string}")
@@ -205,7 +236,7 @@ public class DashboardAndUsersUiSteps {
 
     @When("I search for {string} in User Management using {string}")
     public void search(String value, String action) {
-        users.search(value, action);
+        users.search(searchText(value), action);
     }
 
     @When("I choose the {string} user status filter")
@@ -220,7 +251,16 @@ public class DashboardAndUsersUiSteps {
 
     @Then("the user search value is {string}")
     public void checkSearchValue(String value) {
-        Check.areEqual(value, users.searchValue(), "User search value");
+        Check.areEqual(searchText(value), users.searchValue(), "User search value");
+    }
+
+    private String searchText(String value) {
+        return value.replace("{key}", fixture.searchKey().toUpperCase(Locale.ROOT));
+    }
+
+    @Then("User Management shows page 1")
+    public void checkFirstPage() {
+        Check.areEqual("1", users.currentPage(), "Selected page");
     }
 
     @When("I reload User Management")
@@ -253,13 +293,13 @@ public class DashboardAndUsersUiSteps {
 
     @When("I ask to deactivate Client {string}")
     public void askToDeactivate(String username) {
-        users.askToDeactivate(username);
+        users.askToDeactivate(fixture.username(username));
     }
 
     @Then("the deactivation prompt is for Client {string}")
     public void checkPrompt(String username) {
         Check.areEqual("Deactivate user", users.promptTitle(), "Deactivation dialog title");
-        Check.areEqual("Are you sure you want to deactivate " + username + "?", users.promptMessage(),
+        Check.areEqual("Are you sure you want to deactivate " + fixture.username(username) + "?", users.promptMessage(),
                 "Deactivation dialog message");
         Check.isTrue(users.showsPromptButtons(), "Deactivation dialog must offer Cancel and Deactivate");
     }
@@ -272,9 +312,9 @@ public class DashboardAndUsersUiSteps {
     @Then("Client {string} remains active after cancelling and reloading")
     public void checkCancelledDeactivation(String username) {
         Check.isTrue(!users.hasVisiblePrompt(), "Deactivation dialog remained visible after Cancel");
-        List<Object> before = activeState(username);
+        List<Object> before = activeState(fixture.username(username));
         users.reload();
-        List<Object> after = activeState(username);
+        List<Object> after = activeState(fixture.username(username));
         Check.areEqual(List.of(List.of("Active", true, List.of("Deactivate")),
                 List.of("Active", true, List.of("Deactivate"))), List.of(before, after),
                 "Client state immediately after Cancel and after reload");
@@ -292,9 +332,9 @@ public class DashboardAndUsersUiSteps {
 
     @When("I activate Client {string} directly")
     public void activateClient(String username) {
-        users.activate(username);
+        users.activate(fixture.username(username));
         Check.isTrue(!users.hasVisiblePrompt(), "Activation must not show a confirmation dialog");
-        users.waitForRowStatus(username, "Active");
+        users.waitForRowStatus(fixture.username(username), "Active");
     }
 
     @Then("User Management shows the message {string}")
@@ -308,14 +348,15 @@ public class DashboardAndUsersUiSteps {
                 .newPage(new Browser.NewPageOptions().setBaseURL(context.baseUrl));
         context.page = clientPage;
         purchases = new ClientPurchasesPage(clientPage);
-        purchases.signInAndOpen("user", fixture.clientPassword());
+        purchases.signInAndOpen(fixture.username("shopper"), fixture.clientPassword());
     }
 
     @Then("the Client sees their retained purchases with the original Aloe Vera quantity and prices")
     public void checkPurchases() {
-        Check.areEqual(List.of("Aloe Vera", "Mint"), purchases.plants().stream().sorted().toList(),
+        Check.areEqual(List.of(fixture.plantName("Aloe Vera"), fixture.plantName("Mint")),
+                purchases.plants().stream().sorted().toList(),
                 "Purchases retained after reactivation");
-        ClientPurchasesPage.Purchase aloe = purchases.purchaseOf("Aloe Vera");
+        ClientPurchasesPage.Purchase aloe = purchases.purchaseOf(fixture.plantName("Aloe Vera"));
         Check.areEqual("1", aloe.quantity(), "Aloe Vera purchase quantity");
         Check.areEqual("12.50", aloe.unitPrice(), "Aloe Vera unit price");
         Check.areEqual("12.50", aloe.total(), "Aloe Vera purchase total");
@@ -323,25 +364,27 @@ public class DashboardAndUsersUiSteps {
 
     @Then("the Aloe Vera purchase link opens the plant details")
     public void checkPurchaseLink() {
-        Check.areEqual("Aloe Vera", purchases.openPlantDetails("Aloe Vera"), "Aloe Vera plant details page");
+        String aloe = fixture.plantName("Aloe Vera");
+        Check.areEqual(aloe, purchases.openPlantDetails(aloe), "Aloe Vera plant details page");
         purchases.returnToPurchases();
     }
 
-    @Then("My Purchases shows these dates in Sri Lanka time")
-    public void checkPurchaseDates(Map<String, String> expectedDates) {
-        Map<String, String> actualDates = new LinkedHashMap<>();
-        for (String plant : expectedDates.keySet()) {
-            actualDates.put(plant, purchases.purchaseOf(plant).date());
+    @Then("My Purchases shows the original purchase dates in Sri Lanka time")
+    public void checkPurchaseDates() {
+        for (String plant : List.of("Aloe Vera", "Mint")) {
+            String expected = SRI_LANKA_TIME.format(fixture.purchaseDate(plant));
+            Check.areEqual(expected, purchases.purchaseOf(fixture.plantName(plant)).date(),
+                    plant + " purchase date in Sri Lanka time");
         }
-        Check.areEqual(expectedDates, actualDates, "My Purchases dates in Sri Lanka time");
     }
 
     @When("I search Admin Sales for {string} and record the {string} sale")
     public void recordSale(String customer, String plant) {
         AdminSalesPage sales = new AdminSalesPage(context.page);
-        sales.searchForCustomer(customer);
-        originalSale = sales.saleFor(plant);
-        Check.areEqual(List.of(customer, plant, "1", "3.20", sriLankaTime(DashboardAndUsersFixture.MINT_SOLD_AT)),
+        sales.searchForCustomer(fixture.username(customer));
+        originalSale = sales.saleFor(fixture.plantName(plant));
+        Check.areEqual(List.of(fixture.username(customer), fixture.plantName(plant), "1", "3.20",
+                        SRI_LANKA_TIME.format(fixture.purchaseDate(plant))),
                 List.of(originalSale.customer(), originalSale.plant(), originalSale.quantity(), originalSale.total(),
                         originalSale.date()),
                 "Original Client sale");
@@ -350,8 +393,8 @@ public class DashboardAndUsersUiSteps {
     @Then("searching Admin Sales for {string} still shows the original {string} sale")
     public void checkRetainedSale(String customer, String plant) {
         AdminSalesPage sales = new AdminSalesPage(context.page);
-        sales.searchForCustomer(customer);
-        Check.areEqual(originalSale, sales.saleFor(plant), "Sale retained after Client deactivation");
+        sales.searchForCustomer(fixture.username(customer));
+        Check.areEqual(originalSale, sales.saleFor(fixture.plantName(plant)), "Sale retained after Client deactivation");
     }
 
     private void checkClientRowNow(String username, String status, String action) {
@@ -361,7 +404,4 @@ public class DashboardAndUsersUiSteps {
         Check.areEqual(List.of(action), users.rowActions(username), "Available actions for " + username);
     }
 
-    private String sriLankaTime(LocalDateTime utc) {
-        return SRI_LANKA_TIME.format(utc.toInstant(ZoneOffset.UTC));
-    }
 }

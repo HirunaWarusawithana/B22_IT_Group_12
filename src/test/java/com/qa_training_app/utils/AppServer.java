@@ -3,8 +3,6 @@ package com.qa_training_app.utils;
 import com.qa_training_app.config.Config;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -13,7 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -34,37 +31,15 @@ public final class AppServer implements AutoCloseable {
     }
 
     public static void start() throws Exception {
-        SHARED.launch(true, List.of(), Map.of());
+        SHARED.launch();
     }
 
     public static void stop() {
         SHARED.close();
     }
 
-    public static AppServer startIsolated(String jdbcUrl, Map<String, String> databaseCredentials) throws Exception {
-        int port;
-        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
-            port = socket.getLocalPort();
-        }
-        AppServer isolated = new AppServer("http://127.0.0.1:" + port, "dashboard-and-users-app.log");
-        isolated.launch(false, List.of("--server.address=127.0.0.1", "--server.port=" + port,
-                "--spring.datasource.url=" + jdbcUrl), databaseCredentials);
-        return isolated;
-    }
-
-    public String baseUrl() {
-        return baseUrl;
-    }
-
-    private synchronized void launch(boolean reuse, List<String> options, Map<String, String> environment)
-            throws Exception {
-        if (process != null && process.isAlive()) {
-            return;
-        }
-        if (isUp()) {
-            if (!reuse) {
-                throw new IllegalStateException("The isolated test app port is already in use: " + baseUrl);
-            }
+    private synchronized void launch() throws Exception {
+        if ((process != null && process.isAlive()) || isUp()) {
             return;
         }
         Files.createDirectories(logFile.getParent());
@@ -75,8 +50,6 @@ public final class AppServer implements AutoCloseable {
                 .directory(APP_FOLDER.toFile())
                 .redirectErrorStream(true)
                 .redirectOutput(logFile.toFile());
-        builder.command().addAll(options);
-        builder.environment().putAll(environment);
         process = builder.start();
         Process started = process;
         Runtime.getRuntime().addShutdownHook(new Thread(started::destroy));
