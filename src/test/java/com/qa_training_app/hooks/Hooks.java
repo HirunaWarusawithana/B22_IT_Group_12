@@ -12,7 +12,7 @@ import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;
 import io.cucumber.java.Scenario;
 
-/** Code that runs before and after the tests. */
+/** Manages the application, browser and API connection for each test run. */
 public class Hooks {
 
     private final TestContext context;
@@ -21,7 +21,7 @@ public class Hooks {
         this.context = context;
     }
 
-    /** Uses the app if it is already running. Otherwise starts the jar in the app folder. */
+    /** Starts the shared app for scenarios that use it. Dashboard and User Management has its own app. */
     @Before(value = "not @M4", order = 0)
     public void startApplication() throws Exception {
         AppServer.start();
@@ -56,7 +56,7 @@ public class Hooks {
             }
         } finally {
             if (context.playwright != null) {
-                context.playwright.close(); // also closes the browser
+                context.playwright.close(); // also closes the browser and API connection
             }
         }
     }

@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
-/** Starts the jar in the "app" folder before the tests and stops it afterwards. */
+/** Starts and stops the application under test. A running shared instance is reused and left running. */
 public final class AppServer implements AutoCloseable {
 
     private static final Path APP_FOLDER = Path.of("app").toAbsolutePath();
@@ -70,6 +70,7 @@ public final class AppServer implements AutoCloseable {
         Files.createDirectories(logFile.getParent());
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
 
+        // Runs inside the app folder so that Spring Boot finds application.yml.
         ProcessBuilder builder = new ProcessBuilder(java, "-jar", applicationJar().toString())
                 .directory(APP_FOLDER.toFile())
                 .redirectErrorStream(true)
@@ -125,7 +126,7 @@ public final class AppServer implements AutoCloseable {
         }
     }
 
-    /** True as soon as the address answers, whatever the answer is. */
+    /** Any HTTP response counts, because the root path returns 404. */
     private boolean isUp() throws InterruptedException {
         try {
             HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
