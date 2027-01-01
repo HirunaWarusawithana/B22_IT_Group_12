@@ -48,7 +48,8 @@ Feature: Admin Dashboard and User Management in the browser (M4)
         | total-sales   | 3        |
         | total-revenue | 1278.20 |
 
-    @M4-UI-04 @M4-BUG-001
+    # Fails because of a known bug: View users opens the Plants page.
+    @M4-UI-04 @known-bug @M4-BUG-001
     Scenario: Dashboard View links open their corresponding lists with matching totals
       Given M4 has three Clients with different registration times and mixed statuses
       And M4 has the seeded inventory and two sales
@@ -152,7 +153,8 @@ Feature: Admin Dashboard and User Management in the browser (M4)
       And I search for "NO_MATCH_{key}" in User Management using "Search"
       Then User Management displays "No users found" with no Client rows or summary
 
-    @M4-UI-11 @M4-BUG-002
+    # Fails because of a known bug: cancelling deactivation can still deactivate the Client.
+    @M4-UI-11 @known-bug @M4-BUG-002
     Scenario: Cancelling deactivation leaves the Client active after reload
       Given M4 has three Clients with different registration times and mixed statuses
       When I open User Management for the M4 fixture Clients
@@ -183,7 +185,8 @@ Feature: Admin Dashboard and User Management in the browser (M4)
       When I reload User Management
       Then Client "amber" has the "Active" badge and only the "Deactivate" action
 
-    @M4-UI-14 @M4-BUG-003
+    # Fails because of a known bug: My Purchases shows purchase times in UTC instead of Sri Lanka time.
+    @M4-UI-14 @known-bug @M4-BUG-003
     Scenario: A reactivated Client can open older purchases with Sri Lanka purchase dates
       Given M4 has the seeded inventory and two sales
       And the M4 shopper is inactive with earlier Aloe Vera and Mint purchases
