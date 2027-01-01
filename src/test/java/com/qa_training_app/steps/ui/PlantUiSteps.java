@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** The Java code behind features/ui/plants.feature (M2 - Plant Management). */
+/**(M2 - Plant Management). */
 public class PlantUiSteps {
 
     private final TestContext context;

@@ -42,7 +42,7 @@ Feature: Plant management in the Admin App (M2)
     And I search the plant list for "Mint"
     Then the row for "Mint" shows quantity "4" with a Low badge
 
-  @M2-UI-05 @M2-BUG-002
+  @M2-UI-05 
   Scenario: No "Low" badge is displayed for a plant whose quantity is exactly 5
     Given a plant named "Basil" exists in "Herbs" under "Outdoor"
     And the plant "Basil" has price "4.75" and quantity "5"

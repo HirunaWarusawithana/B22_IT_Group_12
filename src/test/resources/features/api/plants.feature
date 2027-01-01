@@ -39,7 +39,7 @@ Feature: Plant management API (M2)
       | name          | sub-category | main   | price    | quantity | field | error                        |
       | Silver Bonsai | Succulent    | Indoor | 10000.01 | 1        | price | Price cannot exceed 10000.00 |
 
-    @M2-API-04 @M2-BUG-001
+    @M2-API-04
     Examples: Price of 0
       | name       | sub-category | main   | price | quantity | field | error                        |
       | Free Plant | Succulent    | Indoor | 0     | 5        | price | Price must be greater than 0 |
