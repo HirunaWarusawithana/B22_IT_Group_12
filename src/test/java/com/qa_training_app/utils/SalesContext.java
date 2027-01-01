@@ -1,10 +1,13 @@
 package com.qa_training_app.utils;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.microsoft.playwright.APIRequest;
 import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Page;
-import com.qa_training_app.api.ClientAuthApi;
+import com.qa_training_app.api.AuthApi;
+import com.qa_training_app.api.ClientAccountsApi;
 import com.qa_training_app.config.Config;
 import com.qa_training_app.config.SalesConfig;
 import com.qa_training_app.steps.api.AdminLoginSteps;
@@ -53,9 +56,12 @@ public class SalesContext {
     /** API requests as the Client. Logs in at the first use. */
     public APIRequestContext clientRequest() {
         if (clientRequest == null) {
-            APIRequestContext guest = newRequest(Map.of());
-            APIResponse login = new ClientAuthApi(guest)
-                    .login(SalesConfig.clientUsername(), SalesConfig.clientPassword());
+            AuthApi auth = new AuthApi(newRequest(Map.of()));
+            APIResponse login = auth.login(SalesConfig.clientUsername(), SalesConfig.clientPassword());
+            // Other tests in the shared run may leave this account inactive.
+            if (!login.ok() && activateClient(SalesConfig.clientUsername())) {
+                login = auth.login(SalesConfig.clientUsername(), SalesConfig.clientPassword());
+            }
             if (!login.ok()) {
                 throw new IllegalStateException("The Client login failed: " + login.text()
                         + " Check client.password in local.properties.");
@@ -74,6 +80,23 @@ public class SalesContext {
 
     public APIResponse response() {
         return response;
+    }
+
+    /** Switches the Client account back on. Returns false when it was not inactive. */
+    private boolean activateClient(String username) {
+        ClientAccountsApi accounts = new ClientAccountsApi(adminRequest());
+        for (JsonElement item : SalesJson.content(accounts.inactiveClients(username))) {
+            JsonObject account = item.getAsJsonObject();
+            if (account.get("username").getAsString().equals(username)) {
+                APIResponse activation = accounts.activate(account.get("id").getAsLong());
+                if (!activation.ok()) {
+                    throw new IllegalStateException("The Client could not be activated: " + activation.text());
+                }
+                log("The Client " + username + " was inactive and has been activated.");
+                return true;
+            }
+        }
+        return false;
     }
 
     private APIRequestContext newRequest(Map<String, String> headers) {

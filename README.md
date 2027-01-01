@@ -39,4 +39,5 @@ These tests fail on purpose, because they check reported bugs:
 | M3-UI-17 | M3-BUG-004 | A wrong date in the address shows an error instead of the default list |
 
 Each test sets the price and quantity of the plants it needs and deletes the sales it made.
+If another test left the Client `user` inactive, the M3 tests activate it before they log in.
 Do not use the application by hand while these tests run, because new sales would be deleted too.
