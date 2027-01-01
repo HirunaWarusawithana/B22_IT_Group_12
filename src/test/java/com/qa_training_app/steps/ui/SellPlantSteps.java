@@ -77,7 +77,14 @@ public class SellPlantSteps {
 
     @Then("the Plant dropdown does not list {string}")
     public void checkPlantNotListed(String plant) {
-        Check.isTrue(!sellPlantPage.plants().toString().contains(plant + " (Stock:"), "The dropdown lists " + plant);
+        for (String listed : sellPlantPage.plants()) {
+            String name = listed;
+            int stock = listed.indexOf(" (Stock:");
+            if (stock >= 0) {
+                name = listed.substring(0, stock);
+            }
+            Check.isTrue(!name.equalsIgnoreCase(plant), "The dropdown lists " + plant);
+        }
     }
 
     @Then("the error below the Plant field is {string}")

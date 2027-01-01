@@ -9,7 +9,6 @@ import com.microsoft.playwright.Page;
 import com.qa_training_app.api.AuthApi;
 import com.qa_training_app.api.ClientAccountsApi;
 import com.qa_training_app.config.Config;
-import com.qa_training_app.config.SalesConfig;
 import com.qa_training_app.steps.api.AdminLoginSteps;
 import io.cucumber.java.Scenario;
 
@@ -57,14 +56,14 @@ public class SalesContext {
     public APIRequestContext clientRequest() {
         if (clientRequest == null) {
             AuthApi auth = new AuthApi(newRequest(Map.of()));
-            APIResponse login = auth.login(SalesConfig.clientUsername(), SalesConfig.clientPassword());
+            APIResponse login = auth.login(Config.clientUsername(), Config.clientPassword());
             // Other tests in the shared run may leave this account inactive.
-            if (!login.ok() && activateClient(SalesConfig.clientUsername())) {
-                login = auth.login(SalesConfig.clientUsername(), SalesConfig.clientPassword());
+            if (!login.ok() && activateClient(Config.clientUsername())) {
+                login = auth.login(Config.clientUsername(), Config.clientPassword());
             }
             if (!login.ok()) {
                 throw new IllegalStateException("The Client login failed: " + login.text()
-                        + " Check client.password in local.properties.");
+                        + " Check client.password in config.properties.");
             }
             String token = SalesJson.data(login).get("token").getAsString();
             clientRequest = newRequest(Map.of("Authorization", "Bearer " + token));
