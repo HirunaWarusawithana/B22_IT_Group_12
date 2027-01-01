@@ -1,4 +1,4 @@
-@api
+@api @M5
 Feature: Registration API
 
   @M5-API-09
@@ -22,10 +22,15 @@ Feature: Registration API
     And the error for the field <field> is <error>
     And the refused request created no account
 
+    @M5-API-11
     Examples:
-      | id        | case                                 | password     | confirm      | field             | error                                                                                      |
-      | M5-API-11 | confirmPassword is different         | "Secret@123" | "Secret@124" | "confirmPassword" | "Passwords do not match"                                                                   |
-      | M5-API-12 | the password has no uppercase letter | "secret123"  | "secret123"  | "password"        | "Password must contain at least one uppercase letter, one lowercase letter and one number" |
+      | id        | case                         | password     | confirm      | field             | error                    |
+      | M5-API-11 | confirmPassword is different | "Secret@123" | "Secret@124" | "confirmPassword" | "Passwords do not match" |
+
+    @M5-API-12
+    Examples:
+      | id        | case                                 | password    | confirm     | field      | error                                                                                      |
+      | M5-API-12 | the password has no uppercase letter | "secret123" | "secret123" | "password" | "Password must contain at least one uppercase letter, one lowercase letter and one number" |
 
   @M5-API-13
   Scenario: M5-API-13 Registration is refused when the username and email are already used
