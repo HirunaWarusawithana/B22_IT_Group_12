@@ -8,7 +8,7 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
-/** The Client login page. */
+/** Page object for the Client login page ({@code /client/login}). */
 public class LoginPage {
 
     private static final String PATH = "/client/login";
@@ -27,17 +27,20 @@ public class LoginPage {
         loginButton = page.getByTestId("login-submit");
     }
 
-    /** Waits for the login page, then returns the path of the page that is really open. */
+    /**
+     * Waits for the redirect to the login page.
+     *
+     * @return the path of the current page, even if the redirect did not happen
+     */
     public String getCurrentPath() {
         try {
             page.waitForURL("**" + PATH + "*");
         } catch (TimeoutError e) {
-            // The step compares the path and reports the difference
+            // The caller compares the returned path
         }
         return URI.create(page.url()).getPath();
     }
 
-    /** Waits for the message. Returns false if it never appears. */
     public boolean showsMessage(String text) {
         try {
             page.getByText(text).first().waitFor();

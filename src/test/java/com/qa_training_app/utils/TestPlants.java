@@ -9,7 +9,7 @@ import com.qa_training_app.api.AdminAuthApi;
 import com.qa_training_app.api.CategoryApi;
 import com.qa_training_app.api.PlantApi;
 import com.qa_training_app.config.Config;
-import com.qa_training_app.api.SalesApi;
+import com.qa_training_app.api.SaleApi;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -69,7 +69,7 @@ public class TestPlants {
 
     /** The number of sales in the Admin Sales list. */
     public int countSales() {
-        APIResponse sales = new SalesApi(admin()).newestSales(1);
+        APIResponse sales = new SaleApi(admin()).newestSales(1);
         Check.areEqual(200, sales.status(), "Sales list status");
         return Json.body(sales).getAsJsonObject("data").get("totalElements").getAsInt();
     }

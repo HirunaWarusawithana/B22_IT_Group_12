@@ -5,7 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Properties;
 
-/** Reads config.properties once, so no test contains a fixed address or setting. */
+/** Provides access to the settings in {@code config.properties}. */
 public final class Config {
 
     private static final Properties FILE = load();
@@ -28,10 +28,13 @@ public final class Config {
     public static int timeoutSeconds() {
         return Integer.parseInt(get("timeout.seconds"));
     }
+        public static String adminUsername() {
+        return get("admin.username");
+    }
 
-    public static String adminUsername() { return get("admin.username"); }
-
-    public static String adminPassword() { return get("admin.password");}
+    public static String adminPassword() {
+        return get("admin.password");
+    }
 
     /** A value typed in the command line, such as -Dheadless=true, wins over the file. */
     private static String get(String key) {
@@ -53,5 +56,13 @@ public final class Config {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    public static String requiredEnvironmentVariable(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Set the " + name + " environment variable before running this test.");
+        }
+        return value;
     }
 }

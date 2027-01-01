@@ -2,7 +2,7 @@ package com.qa_training_app.utils;
 
 import java.util.Objects;
 
-/** Our own assertions, because built-in assertions are not allowed. */
+/** Custom assertions, used because the project does not allow built-in assertion libraries. */
 public final class Check {
 
     private Check() {
