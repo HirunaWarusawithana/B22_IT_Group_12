@@ -4,10 +4,13 @@ import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.options.RequestOptions;
 
-/** Client for the public category endpoints. */
+import java.util.HashMap;
+import java.util.Map;
+
+/** Category endpoints that the plant tests need for their setup. */
 public class CategoryApi {
 
-    private static final String PATH = "/api/client/public/categories";
+    private static final String PATH = "/api/admin/categories";
 
     private final APIRequestContext request;
 
@@ -15,11 +18,19 @@ public class CategoryApi {
         this.request = request;
     }
 
-    public APIResponse getCategories() {
-        return request.get(PATH);
+    public APIResponse mainCategories() {
+        return request.get(PATH + "/main");
     }
 
-    public APIResponse getCategoriesWithToken(String token) {
-        return request.get(PATH, RequestOptions.create().setHeader("Authorization", "Bearer " + token));
+    public APIResponse subCategories() {
+        return request.get(PATH + "/sub");
+    }
+
+    /** parentId is null for a main category. */
+    public APIResponse create(String name, Long parentId) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("parentId", parentId);
+        return request.post(PATH, RequestOptions.create().setData(body));
     }
 }

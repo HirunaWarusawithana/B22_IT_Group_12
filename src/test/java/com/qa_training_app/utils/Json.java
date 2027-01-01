@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Helpers for reading JSON response bodies. */
+/** Reads an API response body as JSON. */
 public final class Json {
 
     private Json() {
@@ -17,6 +17,10 @@ public final class Json {
 
     public static JsonObject bodyOf(APIResponse response) {
         return JsonParser.parseString(response.text()).getAsJsonObject();
+    }
+
+    public static JsonObject body(APIResponse response) {
+        return bodyOf(response);
     }
 
     /** @return the field as text, or {@code null} if it is missing or JSON null */

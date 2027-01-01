@@ -24,6 +24,13 @@ public final class Config {
     public static int timeoutSeconds() {
         return Integer.parseInt(get("timeout.seconds"));
     }
+        public static String adminUsername() {
+        return get("admin.username");
+    }
+
+    public static String adminPassword() {
+        return get("admin.password");
+    }
 
     /** System properties ({@code -Dkey=value}) override the file, so CI can change settings without editing it. */
     private static String get(String key) {
@@ -45,5 +52,13 @@ public final class Config {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    public static String requiredEnvironmentVariable(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Set the " + name + " environment variable before running this test.");
+        }
+        return value;
     }
 }

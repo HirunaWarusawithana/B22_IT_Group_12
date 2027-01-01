@@ -23,7 +23,7 @@ Feature: Plants API
 
   @M5-API-06
   Scenario: M5-API-06 The plant search ignores upper and lower case and finds part of a name
-    When I search the plant list for "ROSE"
+    When I search the public plants API for "ROSE"
     Then the request succeeds with status 200
     And the only plants returned are "Rose, Desert Rose"
 
