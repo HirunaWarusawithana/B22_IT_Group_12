@@ -73,7 +73,7 @@ Feature: Search, filter and sort the Sales list in the Admin App
       | 12.50 |
 
   # Fails because of a known bug: the page shows an error instead of the default list.
-  @M3-UI-17 @known-bug @M3-BUG-004
+  @M3-UI-17 @known-bug @M3-BUG-003
   Scenario: A Sold from date that does not exist is ignored in the page address
     Given the Admin sold 1 of "Aloe Vera"
     And the Admin sold 2 of "Basil"
