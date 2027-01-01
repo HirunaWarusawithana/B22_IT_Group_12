@@ -1,4 +1,4 @@
-@api @m1
+@api @M1
 Feature: Category Management API
 
   Background:
