@@ -46,7 +46,7 @@ public class TestPlants {
         ids.put(name, savedId(saved, name));
     }
 
-    /** The ID in this database. It is different on every computer. */
+    /** The ID in this database. */
     public long idOf(String name) {
         Check.isTrue(ids.containsKey(name), "Prepare the plant first: " + name);
         return ids.get(name);
