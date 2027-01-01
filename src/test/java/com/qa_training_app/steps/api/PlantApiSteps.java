@@ -153,7 +153,7 @@ public class PlantApiSteps {
                     "The plant was saved although the request should be rejected: " + name);
         }
     }
-        @Given("the main category {string} exists")
+    @Given("the main category {string} exists")
     public void mainCategoryExists(String main) {
         categoryIds.put(main, mainCategoryId(main));
     }
