@@ -1,9 +1,9 @@
 package com.qa_training_app.steps;
 
-import com.qa_training_app.utils.AppServer;
 import com.qa_training_app.utils.Check;
-import com.qa_training_app.utils.M4Fixture;
+import com.qa_training_app.utils.DashboardAndUsersFixture;
 import io.cucumber.java.After;
+import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 
@@ -11,25 +11,27 @@ import java.sql.SQLException;
 import java.util.Map;
 
 /** Connects Cucumber scenarios to the shared M4 test data. */
-public class M4FixtureSteps {
+public class DashboardAndUsersFixtureSteps {
 
-    private final M4Fixture fixture;
+    private final DashboardAndUsersFixture fixture;
 
-    public M4FixtureSteps(M4Fixture fixture) {
+    public DashboardAndUsersFixtureSteps(DashboardAndUsersFixture fixture) {
         this.fixture = fixture;
     }
 
-    @Before(value = "@M4 and not @M4-UI-01", order = 0)
-    public void resetDedicatedSchema() throws SQLException {
-        if (!AppServer.startedByTests()) {
-            throw new IllegalStateException("M4 fixture tests need Maven to start the app on a free port.");
-        }
+    @Before(value = "@M4", order = 0)
+    public void resetDedicatedSchema() throws Exception {
         fixture.open();
     }
 
     @After(value = "@M4", order = 0)
     public void releaseSchema() throws SQLException {
         fixture.close();
+    }
+
+    @AfterAll
+    public static void stopTestApp() {
+        DashboardAndUsersFixture.stopApp();
     }
 
     @Given("M4 has three Clients with distinct registration dates and mixed statuses")

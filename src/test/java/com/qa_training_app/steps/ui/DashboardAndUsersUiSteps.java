@@ -2,14 +2,13 @@ package com.qa_training_app.steps.ui;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Page;
-import com.qa_training_app.config.Config;
 import com.qa_training_app.pages.AdminDashboardPage;
 import com.qa_training_app.pages.AdminLoginPage;
 import com.qa_training_app.pages.AdminSalesPage;
 import com.qa_training_app.pages.ClientPurchasesPage;
 import com.qa_training_app.pages.UserManagementPage;
 import com.qa_training_app.utils.Check;
-import com.qa_training_app.utils.M4Fixture;
+import com.qa_training_app.utils.DashboardAndUsersFixture;
 import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -26,20 +25,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public class M4UiSteps {
+public class DashboardAndUsersUiSteps {
 
     private static final DateTimeFormatter SRI_LANKA_TIME = DateTimeFormatter
             .ofPattern("dd MMM uuuu, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Asia/Colombo"));
 
     private final TestContext context;
-    private final M4Fixture fixture;
+    private final DashboardAndUsersFixture fixture;
     private AdminLoginPage loginPage;
     private AdminDashboardPage dashboardPage;
     private UserManagementPage users;
     private AdminSalesPage.Sale originalSale;
     private ClientPurchasesPage purchases;
 
-    public M4UiSteps(TestContext context, M4Fixture fixture) {
+    public DashboardAndUsersUiSteps(TestContext context, DashboardAndUsersFixture fixture) {
         this.context = context;
         this.fixture = fixture;
     }
@@ -53,8 +52,7 @@ public class M4UiSteps {
 
     @When("I sign in with the configured Admin account")
     public void signIn() {
-        loginPage.logIn(Config.requiredEnvironmentVariable("QA_ADMIN_USERNAME"),
-                Config.requiredEnvironmentVariable("QA_ADMIN_PASSWORD"));
+        loginPage.logIn(fixture.adminUsername(), fixture.adminPassword());
         dashboardPage = new AdminDashboardPage(context.page);
     }
 
@@ -307,10 +305,10 @@ public class M4UiSteps {
     @When("the reactivated Client signs in to My Purchases in a fresh session")
     public void openPurchases() {
         Page clientPage = context.page.context().browser()
-                .newPage(new Browser.NewPageOptions().setBaseURL(Config.baseUrl()));
+                .newPage(new Browser.NewPageOptions().setBaseURL(context.baseUrl));
         context.page = clientPage;
         purchases = new ClientPurchasesPage(clientPage);
-        purchases.signInAndOpen("user", Config.requiredEnvironmentVariable("QA_CLIENT_PASSWORD"));
+        purchases.signInAndOpen("user", fixture.clientPassword());
     }
 
     @Then("the Client sees their retained purchases with the original Aloe Vera quantity and prices")
@@ -343,7 +341,7 @@ public class M4UiSteps {
         AdminSalesPage sales = new AdminSalesPage(context.page);
         sales.searchForCustomer(customer);
         originalSale = sales.saleFor(plant);
-        Check.areEqual(List.of(customer, plant, "1", "3.20", sriLankaTime(M4Fixture.MINT_SOLD_AT)),
+        Check.areEqual(List.of(customer, plant, "1", "3.20", sriLankaTime(DashboardAndUsersFixture.MINT_SOLD_AT)),
                 List.of(originalSale.customer(), originalSale.plant(), originalSale.quantity(), originalSale.total(),
                         originalSale.date()),
                 "Original Client sale");

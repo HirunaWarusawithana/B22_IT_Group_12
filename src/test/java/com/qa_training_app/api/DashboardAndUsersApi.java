@@ -7,12 +7,12 @@ import com.microsoft.playwright.options.RequestOptions;
 import java.util.Map;
 
 /** Requests used by the M4 Dashboard and User Management tests. */
-public class M4Api {
+public class DashboardAndUsersApi {
 
     private static final String USERS = "/api/admin/users";
     private final APIRequestContext request;
 
-    public M4Api(APIRequestContext request) {
+    public DashboardAndUsersApi(APIRequestContext request) {
         this.request = request;
     }
 
@@ -33,6 +33,12 @@ public class M4Api {
     public APIResponse loginClient(String username, String password) {
         return request.post("/api/client/public/auth/login",
                 RequestOptions.create().setData(Map.of("username", username, "password", password)));
+    }
+
+    public APIResponse registerClient(String fullName, String email, String username, String password) {
+        return request.post("/api/client/public/auth/register", RequestOptions.create().setData(Map.of(
+                "fullName", fullName, "email", email, "username", username,
+                "password", password, "confirmPassword", password)));
     }
 
     public APIResponse clientAccount(String clientToken) {

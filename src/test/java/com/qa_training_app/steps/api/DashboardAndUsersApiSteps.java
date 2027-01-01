@@ -4,12 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.APIResponse;
-import com.qa_training_app.api.AdminAuthApi;
-import com.qa_training_app.api.M4Api;
-import com.qa_training_app.config.Config;
+import com.qa_training_app.api.DashboardAndUsersApi;
 import com.qa_training_app.utils.Check;
 import com.qa_training_app.utils.Json;
-import com.qa_training_app.utils.M4Fixture;
+import com.qa_training_app.utils.DashboardAndUsersFixture;
 import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -22,11 +20,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public class M4ApiSteps {
+public class DashboardAndUsersApiSteps {
 
     private final TestContext context;
-    private final M4Fixture fixture;
-    private M4Api api;
+    private final DashboardAndUsersFixture fixture;
+    private DashboardAndUsersApi api;
     private String adminToken;
     private APIResponse summaryResponse;
     private JsonObject summary;
@@ -35,7 +33,7 @@ public class M4ApiSteps {
     private long targetUserId;
     private String originalClientToken;
 
-    public M4ApiSteps(TestContext context, M4Fixture fixture) {
+    public DashboardAndUsersApiSteps(TestContext context, DashboardAndUsersFixture fixture) {
         this.context = context;
         this.fixture = fixture;
     }
@@ -43,11 +41,8 @@ public class M4ApiSteps {
     // Admin sign-in and Dashboard summary
     @Given("I authenticate through the API with the configured Admin account")
     public void authenticateAsAdmin() {
-        api = new M4Api(context.request);
-        APIResponse response = new AdminAuthApi(context.request).login(
-                Config.requiredEnvironmentVariable("QA_ADMIN_USERNAME"),
-                Config.requiredEnvironmentVariable("QA_ADMIN_PASSWORD"));
-        adminToken = loginToken(response, "Admin");
+        api = new DashboardAndUsersApi(context.request);
+        adminToken = fixture.adminToken();
     }
 
     @When("I request the Admin Dashboard summary")
@@ -62,7 +57,7 @@ public class M4ApiSteps {
 
     @When("the default Client buys {int} {string} through the API")
     public void buyPlant(int quantity, String plant) throws SQLException {
-        APIResponse response = api.purchase(authenticateClient(), fixture.plantId(plant), quantity);
+        APIResponse response = api.purchase(fixture.clientToken(), fixture.plantId(plant), quantity);
         Check.areEqual(201, response.status(), "Client purchase HTTP status");
         Check.areEqual(true, Json.body(response).get("success").getAsBoolean(), "Client purchase success flag");
     }
@@ -161,7 +156,7 @@ public class M4ApiSteps {
 
     @When("I send the Admin {string} request for the Admin account")
     public void changeAdminStatus(String action) throws SQLException {
-        long id = fixture.userId(Config.requiredEnvironmentVariable("QA_ADMIN_USERNAME"));
+        long id = fixture.userId(fixture.adminUsername());
         response = api.changeUserStatus(adminToken, id, action);
     }
 
@@ -185,7 +180,7 @@ public class M4ApiSteps {
 
     @When("the default Client signs in through the API")
     public void signInClient() {
-        originalClientToken = authenticateClient();
+        originalClientToken = fixture.clientToken();
     }
 
     @Then("the original Client session can read the active account")
@@ -200,7 +195,7 @@ public class M4ApiSteps {
 
     @Then("a new Client session can read the active account")
     public void checkNewToken() {
-        checkActiveAccount(authenticateClient());
+        checkActiveAccount(fixture.clientToken());
     }
 
     private void checkActiveAccount(String token) {
@@ -212,19 +207,6 @@ public class M4ApiSteps {
 
     private JsonArray content() {
         return result.getAsJsonArray("content");
-    }
-
-    private String authenticateClient() {
-        return loginToken(api.loginClient("user", Config.requiredEnvironmentVariable("QA_CLIENT_PASSWORD")), "Client");
-    }
-
-    private String loginToken(APIResponse response, String role) {
-        Check.areEqual(200, response.status(), role + " login HTTP status");
-        JsonObject body = Json.body(response);
-        Check.areEqual(true, body.get("success").getAsBoolean(), role + " login success flag");
-        String token = body.getAsJsonObject("data").get("token").getAsString();
-        Check.isTrue(!token.isBlank(), role + " login returned an empty token");
-        return token;
     }
 
     private JsonObject checkResponse(APIResponse response, int status, String message) {

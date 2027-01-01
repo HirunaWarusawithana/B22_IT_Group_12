@@ -10,7 +10,6 @@ import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.After;
 import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;
-import io.cucumber.java.BeforeAll;
 import io.cucumber.java.Scenario;
 
 /** Manages the application, browser and API connection for each test run. */
@@ -22,8 +21,9 @@ public class Hooks {
         this.context = context;
     }
 
-    @BeforeAll
-    public static void startApplication() throws Exception {
+    /** Starts the shared app for scenarios that use it. Dashboard and User Management has its own app. */
+    @Before(value = "not @M4", order = 0)
+    public void startApplication() throws Exception {
         AppServer.start();
     }
 
@@ -37,7 +37,7 @@ public class Hooks {
         context.playwright = Playwright.create();
         Browser browser = context.playwright.chromium()
                 .launch(new BrowserType.LaunchOptions().setHeadless(Config.headless()));
-        context.page = browser.newPage(new Browser.NewPageOptions().setBaseURL(Config.baseUrl()));
+        context.page = browser.newPage(new Browser.NewPageOptions().setBaseURL(context.baseUrl));
         context.page.setDefaultTimeout(Config.timeoutSeconds() * 1000);
     }
 
@@ -45,7 +45,7 @@ public class Hooks {
     public void openApiConnection() {
         context.playwright = Playwright.create();
         context.request = context.playwright.request()
-                .newContext(new APIRequest.NewContextOptions().setBaseURL(Config.baseUrl()));
+                .newContext(new APIRequest.NewContextOptions().setBaseURL(context.baseUrl));
     }
 
     @After
