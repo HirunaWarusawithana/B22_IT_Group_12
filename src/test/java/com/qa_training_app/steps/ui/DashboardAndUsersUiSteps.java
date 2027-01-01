@@ -5,6 +5,7 @@ import com.qa_training_app.config.Config;
 import com.qa_training_app.pages.AdminDashboardPage;
 import com.qa_training_app.pages.AdminLoginPage;
 import com.qa_training_app.pages.AdminSalesPage;
+import com.qa_training_app.pages.PlantsPage;
 import com.qa_training_app.pages.UserManagementPage;
 import com.qa_training_app.utils.Check;
 import com.qa_training_app.utils.DashboardAndUsersFixture;
@@ -149,9 +150,9 @@ public class DashboardAndUsersUiSteps {
                         compare(differences, "Sub-categories", sub, counts.total() - counts.matching());
                     }
                     case "plants" -> {
-                        var counts = dashboardPage.listCounts("plants", ".badge-low");
-                        compare(differences, "Plants", plants, counts.total());
-                        compare(differences, "Low-stock plants", low, counts.matching());
+                        int listTotal = new PlantsPage(context.page).getTotalFromSummary();
+                        compare(differences, "Plants", plants, listTotal);
+                        compare(differences, "Low-stock plants", low, fixture.countLowStockPlants(listTotal));
                     }
                     case "sales" -> compare(differences, "Sales", sales, dashboardPage.listCounts("sales", null).total());
                     case "users" -> {

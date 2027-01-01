@@ -48,7 +48,7 @@ Feature: Admin Dashboard and User Management in the browser (M4)
         | total-sales   | 3        |
         | total-revenue | 1278.20 |
 
-    # Fails because of a known bug: View users opens the Plants page.
+    # M4-BUG-001: View users opens the Plants page.
     @M4-UI-04 @known-bug @M4-BUG-001
     Scenario: Dashboard View links open their corresponding lists with matching totals
       Given M4 has three Clients with different registration times and mixed statuses

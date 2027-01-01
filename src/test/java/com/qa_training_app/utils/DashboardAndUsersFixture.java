@@ -27,6 +27,8 @@ import java.util.function.LongFunction;
 /** Creates scenario-specific data through the shared app's APIs. */
 public class DashboardAndUsersFixture {
 
+    private static final int LOW_STOCK_THRESHOLD = 5;
+
     private final TestContext context;
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);
     private final String searchKey = "m4" + suffix;
@@ -197,6 +199,19 @@ public class DashboardAndUsersFixture {
 
     public long plantId(String name) {
         return plants.get(name);
+    }
+
+    public int countLowStockPlants(int totalPlants) {
+        APIResponse response = new PlantApi(adminRequests()).inStock();
+        Check.areEqual(200, response.status(), "Read plants in stock");
+        int atOrAboveThreshold = 0;
+        for (JsonElement plant : Json.body(response).getAsJsonArray("data")) {
+            if (plant.getAsJsonObject().get("quantity").getAsInt() >= LOW_STOCK_THRESHOLD) {
+                atOrAboveThreshold++;
+            }
+        }
+        // Subtract from the full total so zero-stock plants count as low stock too.
+        return totalPlants - atOrAboveThreshold;
     }
 
     public Totals totalsFromLists() {
