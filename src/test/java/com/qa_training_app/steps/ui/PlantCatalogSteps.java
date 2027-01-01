@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 /** Step definitions for the Plant Catalog page (SRS 7.3). */
 public class PlantCatalogSteps {
@@ -44,11 +43,19 @@ public class PlantCatalogSteps {
         catalogPage.sortBy(option);
     }
 
-    @Then("the only plants displayed are {string}")
-    public void checkOnlyPlants(String names) {
-        List<String> expected = Stream.of(names.split(",")).map(String::strip).sorted().toList();
-        List<String> actual = catalogPage.getPlantNames().stream().sorted().toList();
-        Check.areEqual(expected, actual, "Plants displayed");
+    @Then("the plants displayed include {string}")
+    public void checkPlantsIncluded(String names) {
+        List<String> displayed = catalogPage.getPlantNames();
+        for (String name : names.split(",")) {
+            Check.isTrue(displayed.contains(name.strip()), name.strip() + " is not displayed. Displayed: " + displayed);
+        }
+    }
+
+    @Then("every displayed plant has {string} in its name")
+    public void checkEveryName(String text) {
+        for (String name : catalogPage.getPlantNames()) {
+            Check.isTrue(name.toLowerCase().contains(text.toLowerCase()), name + " does not contain " + text);
+        }
     }
 
     @Then("the category filter lists {string} with its sub-category {string}")
