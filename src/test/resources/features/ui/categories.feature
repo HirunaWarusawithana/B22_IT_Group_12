@@ -1,4 +1,4 @@
-@ui @m1
+@ui @M1
 Feature: Category Management in the Admin App
 
   Background:
@@ -167,21 +167,24 @@ Feature: Category Management in the Admin App
     Then the category page shows "Category cannot be deleted because it has 1 sub-category."
     And the category list includes "Woody"
 
-  @M1-UI-17 @bug
+  # Fails because of a known bug: ?page=2abc opens page 2 instead of falling back to page 1.
+  @M1-UI-17 @known-bug @M1-BUG-001
   Scenario: Malformed page falls back to page 1
     Given at least 12 categories exist
     And the M1 admin is logged in to the Admin App
     When the admin opens the category list with "?page=2abc"
     Then the category list shows page 1 in ascending ID order
 
-  @M1-UI-18 @bug
+  # Fails because of a known bug: an oversized Edit ID shows a parameter error instead of "Category not found".
+  @M1-UI-18 @known-bug @M1-BUG-003
   Scenario: Oversized ID shows the recovery screen
     Given the M1 admin is logged in to the Admin App
     When the admin opens the Edit page with id "99999999999999999999"
     Then the category page shows "Category not found"
     And the category page shows "Back to Categories"
 
-  @M1-UI-19 @bug
+  # Fails because of a known bug: Reset restores the full list but leaves the old search text visible.
+  @M1-UI-19 @known-bug @M1-BUG-002
   Scenario: Reset clears the search box
     Given the M1 admin is logged in to the Admin App
     When the admin opens the category list
