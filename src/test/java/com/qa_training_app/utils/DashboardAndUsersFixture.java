@@ -10,6 +10,7 @@ import com.qa_training_app.api.CategoryApi;
 import com.qa_training_app.api.AuthApi;
 import com.qa_training_app.api.DashboardAndUsersApi;
 import com.qa_training_app.api.PlantApi;
+import com.qa_training_app.api.PlantsApi;
 import com.qa_training_app.api.SaleApi;
 import com.qa_training_app.api.SalesApi;
 import com.qa_training_app.config.Config;
@@ -27,6 +28,8 @@ import java.util.function.LongFunction;
 
 /** Creates scenario-specific data through the shared app's APIs. */
 public class DashboardAndUsersFixture {
+
+    private static final int LOW_STOCK_THRESHOLD = 5;
 
     private final TestContext context;
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -200,12 +203,26 @@ public class DashboardAndUsersFixture {
         return plants.get(name);
     }
 
+    public int countLowStockPlants(int totalPlants) {
+        APIResponse response = new PlantsApi(adminRequests()).plantsInStock();
+        Check.areEqual(200, response.status(), "Read plants in stock");
+        int atOrAboveThreshold = 0;
+        for (JsonElement plant : Json.body(response).getAsJsonArray("data")) {
+            if (plant.getAsJsonObject().get("quantity").getAsInt() >= LOW_STOCK_THRESHOLD) {
+                atOrAboveThreshold++;
+            }
+        }
+        // Subtract from the full total so zero-stock plants count as low stock too.
+        return totalPlants - atOrAboveThreshold;
+    }
+
     public Totals totalsFromLists() {
         CategoryApi categoryApi = new CategoryApi(adminRequests());
         int main = arraySize(categoryApi.mainCategories());
         int sub = arraySize(categoryApi.subCategories());
         List<JsonObject> allPlants = readPages(page -> new PlantApi(adminRequests()).list(page));
-        int lowStock = (int) allPlants.stream().filter(plant -> plant.get("quantity").getAsInt() < 5).count();
+        int lowStock = (int) allPlants.stream()
+                .filter(plant -> plant.get("quantity").getAsInt() < LOW_STOCK_THRESHOLD).count();
         List<JsonObject> allSales = readPages(page -> new SalesApi(adminRequests()).list(page));
         BigDecimal revenue = allSales.stream().map(sale -> sale.get("totalPrice").getAsBigDecimal())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
