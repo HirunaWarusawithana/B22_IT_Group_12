@@ -2,7 +2,7 @@
 Feature: Two Clients buy the last item
 
   # Fails because of a known bug: the purchase does not reduce the stock, so both succeed.
-  @M6-API-08 @known-bug
+  @M6-API-08 @known-bug @M3-BUG-001
   Scenario Outline: Only one of two Clients can buy the last item (run <run>)
     Given the shop sells "Mini Cactus M6" at "5.00" with a stock of 1
     And a new Client "First Buyer"

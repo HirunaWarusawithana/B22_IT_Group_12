@@ -37,7 +37,7 @@ Feature: Buy Plant page
     And the shop still has 10 of "Boston Fern M6"
 
   # Fails because of a known bug: the page says "Quantity must be at least 1".
-  @M6-UI-07 @known-bug
+  @M6-UI-07 @known-bug @M6-BUG-002
   Scenario: A quantity of 0 is not sent
     Given the shop sells "Boston Fern M6" at "12.50" with a stock of 10
     And I am logged in to the Client App

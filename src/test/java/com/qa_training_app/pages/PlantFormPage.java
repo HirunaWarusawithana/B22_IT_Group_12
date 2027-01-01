@@ -10,7 +10,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The Admin App "Add Plant" form. */
+/** The Admin App "Add Plant" and "Edit Plant" form. */
 public class PlantFormPage {
 
     private final Page page;
@@ -90,6 +90,18 @@ public class PlantFormPage {
 
     public void save() {
         saveButton.click();
+    }
+
+    public void openEdit(long plantId) {
+        page.navigate("/admin/plants/edit/" + plantId);
+        waitForForm();
+    }
+
+    /** Changes only the price, saves, and waits until the Plants list opens. */
+    public void changePrice(String newPrice) {
+        price.fill(newPrice);
+        save();
+        page.waitForURL("**/admin/plants");
     }
 
     /** The error shown below a field: "Plant Name", "Category", "Price" or "Quantity". Empty if none appears. */

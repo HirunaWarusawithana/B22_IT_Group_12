@@ -1,7 +1,8 @@
 @ui @M6
 Feature: Changes in another browser
 
-  @M6-UI-10 @known-bug
+ # Fails because of a known bug: the purchase does not reduce the stock.
+  @M6-UI-10 @known-bug @M3-BUG-001
   Scenario: A purchase is rejected when the stock changed after the page was opened
     Given the shop sells "Stale Stock M6" at "4.00" with a stock of 3
     And a new Client "Second Buyer"

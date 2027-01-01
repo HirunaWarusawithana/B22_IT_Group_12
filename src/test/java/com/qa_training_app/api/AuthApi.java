@@ -25,4 +25,15 @@ public class AuthApi {
         return request.post(PATH + "/login", RequestOptions.create()
                 .setData(Map.of("username", username, "password", password)));
     }
+
+    /**
+     * Registers the way the registration page does. Without this header, the new account
+     * cannot log in (known bug M5-BUG-002).
+     */
+    public APIResponse registerLikeTheBrowser(String fullName, String email, String username, String password) {
+        return request.post(PATH + "/register", RequestOptions.create()
+                .setHeader("X-Requested-With", "XMLHttpRequest")
+                .setData(Map.of("fullName", fullName, "email", email, "username", username,
+                        "password", password, "confirmPassword", password)));
+    }
 }

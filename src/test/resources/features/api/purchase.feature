@@ -2,7 +2,7 @@
 Feature: Buying a plant
 
   # Fails because of a known bug: the purchase does not reduce the stock.
-  @M6-API-03 @known-bug
+  @M6-API-03 @known-bug @M3-BUG-001
   Scenario: A purchase reduces the stock by the quantity bought
     Given the shop sells "Aloe Vera M6" at "8.00" with a stock of 20
     And the client is logged in through the API
