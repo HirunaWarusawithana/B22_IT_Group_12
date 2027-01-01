@@ -3,8 +3,8 @@ package com.qa_training_app.steps.api;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.qa_training_app.api.PurchasesApi;
-import com.qa_training_app.api.SalesApi;
+import com.qa_training_app.api.PurchaseApi;
+import com.qa_training_app.api.SaleApi;
 import com.qa_training_app.utils.Check;
 import com.qa_training_app.utils.Json;
 import com.qa_training_app.utils.SalesJson;
@@ -25,7 +25,7 @@ public class SalesApiSteps {
 
     private final SalesContext context;
     private final ShopData shop;
-    private final SalesApi salesApi;
+    private final SaleApi saleApi;
 
     /** The IDs of the sales this scenario made, by plant name. */
     private final Map<String, Long> saleIds = new HashMap<>();
@@ -33,24 +33,24 @@ public class SalesApiSteps {
     public SalesApiSteps(SalesContext context, ShopData shop) {
         this.context = context;
         this.shop = shop;
-        this.salesApi = new SalesApi(context.adminRequest());
+        this.saleApi = new SaleApi(context.adminRequest());
     }
 
     // Sell and buy
 
     @When("the Admin sells {bigdecimal} of {string}")
     public void sell(BigDecimal quantity, String plant) {
-        context.setResponse(salesApi.createSale(shop.plantId(plant), quantity));
+        context.setResponse(saleApi.create(shop.plantId(plant), quantity));
     }
 
     @When("the Admin sells {bigdecimal} of the plant with ID {long}")
     public void sellById(BigDecimal quantity, long plantId) {
-        context.setResponse(salesApi.createSale(plantId, quantity));
+        context.setResponse(saleApi.create(plantId, quantity));
     }
 
     @When("the Client buys {int} of {string}")
     public void buy(int quantity, String plant) {
-        context.setResponse(new PurchasesApi(context.clientRequest()).buyPlant(shop.plantId(plant), quantity));
+        context.setResponse(new PurchaseApi(context.clientRequest()).buy(shop.plantId(plant), quantity));
     }
 
     @Given("the Admin sold {int} of {string}")
@@ -74,7 +74,7 @@ public class SalesApiSteps {
 
     @When("the Admin searches the sales for {string}")
     public void search(String text) {
-        context.setResponse(salesApi.searchSales(text));
+        context.setResponse(saleApi.search(text));
     }
 
     @When("the Admin filters the sales from today to today")
@@ -85,12 +85,12 @@ public class SalesApiSteps {
     @When("the Admin filters the sales from {string} to {string}")
     public void filter(String from, String to) {
         context.log("Filter: soldFrom " + from + ", soldTo " + to);
-        context.setResponse(salesApi.salesBetween(from, to));
+        context.setResponse(saleApi.between(from, to));
     }
 
     @When("the Admin deletes the sale of {string}")
     public void delete(String plant) {
-        context.setResponse(salesApi.deleteSale(saleIds.get(plant)));
+        context.setResponse(saleApi.delete(saleIds.get(plant)));
     }
 
     // Check the response

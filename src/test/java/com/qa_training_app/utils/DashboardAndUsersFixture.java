@@ -10,9 +10,7 @@ import com.qa_training_app.api.CategoryApi;
 import com.qa_training_app.api.AuthApi;
 import com.qa_training_app.api.DashboardAndUsersApi;
 import com.qa_training_app.api.PlantApi;
-import com.qa_training_app.api.PlantsApi;
 import com.qa_training_app.api.SaleApi;
-import com.qa_training_app.api.SalesApi;
 import com.qa_training_app.config.Config;
 
 import java.math.BigDecimal;
@@ -204,7 +202,7 @@ public class DashboardAndUsersFixture {
     }
 
     public int countLowStockPlants(int totalPlants) {
-        APIResponse response = new PlantsApi(adminRequests()).plantsInStock();
+        APIResponse response = new PlantApi(adminRequests()).inStock();
         Check.areEqual(200, response.status(), "Read plants in stock");
         int atOrAboveThreshold = 0;
         for (JsonElement plant : Json.body(response).getAsJsonArray("data")) {
@@ -223,7 +221,7 @@ public class DashboardAndUsersFixture {
         List<JsonObject> allPlants = readPages(page -> new PlantApi(adminRequests()).list(page));
         int lowStock = (int) allPlants.stream()
                 .filter(plant -> plant.get("quantity").getAsInt() < LOW_STOCK_THRESHOLD).count();
-        List<JsonObject> allSales = readPages(page -> new SalesApi(adminRequests()).list(page));
+        List<JsonObject> allSales = readPages(page -> new SaleApi(adminRequests()).list(page));
         BigDecimal revenue = allSales.stream().map(sale -> sale.get("totalPrice").getAsBigDecimal())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         int active = clientCount("ACTIVE");
@@ -260,12 +258,12 @@ public class DashboardAndUsersFixture {
             return;
         }
         List<String> failures = new ArrayList<>();
-        SalesApi salesApi = new SalesApi(adminRequests());
+        SaleApi saleApi = new SaleApi(adminRequests());
         // The sell form navigates on success. Find its sale by this scenario's unique plant.
         Long premiumPlant = plants.get("Premium Aloe");
         if (premiumPlant != null) {
             try {
-                JsonObject result = data(salesApi.searchSales(plantName("Premium Aloe")), 200, "find the browser sale");
+                JsonObject result = data(saleApi.search(plantName("Premium Aloe")), 200, "find the browser sale");
                 for (JsonElement element : result.getAsJsonArray("content")) {
                     JsonObject sale = element.getAsJsonObject();
                     if (sale.get("plantId").getAsLong() == premiumPlant
@@ -277,7 +275,7 @@ public class DashboardAndUsersFixture {
                 failures.add("Could not find the sale created in the browser: " + error.getMessage());
             }
         }
-        remove(sales, salesApi::deleteSale, failures);
+        remove(sales, saleApi::delete, failures);
         remove(plants.values(), new PlantApi(adminRequests())::delete, failures);
         remove(categories, new CategoryApi(adminRequests())::delete, failures);
         Check.isTrue(failures.isEmpty(), String.join("\n", failures));

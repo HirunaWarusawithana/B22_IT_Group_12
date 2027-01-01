@@ -66,7 +66,7 @@ public class TestPlants {
 
     /** The number of sales in the Admin Sales list. */
     public int countSales() {
-        APIResponse sales = new SaleApi(admin()).newestSales(1);
+        APIResponse sales = new SaleApi(admin()).newest(1);
         Check.areEqual(200, sales.status(), "Sales list status");
         return Json.body(sales).getAsJsonObject("data").get("totalElements").getAsInt();
     }

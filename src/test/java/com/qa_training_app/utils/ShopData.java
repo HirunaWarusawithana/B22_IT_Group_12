@@ -4,9 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.APIResponse;
-import com.qa_training_app.api.CategoriesApi;
-import com.qa_training_app.api.PlantsApi;
-import com.qa_training_app.api.SalesApi;
+import com.qa_training_app.api.CategoryApi;
+import com.qa_training_app.api.PlantApi;
+import com.qa_training_app.api.SaleApi;
 
 import java.math.BigDecimal;
 
@@ -18,17 +18,17 @@ public class ShopData {
 
     private static final int LARGEST_PAGE = 100;
 
-    private final PlantsApi plantsApi;
-    private final CategoriesApi categoriesApi;
-    private final SalesApi salesApi;
+    private final PlantApi plantApi;
+    private final CategoryApi categoryApi;
+    private final SaleApi saleApi;
 
     private long newestSaleAtStart;
     private int numberOfSalesAtStart;
 
     public ShopData(SalesContext context) {
-        plantsApi = new PlantsApi(context.adminRequest());
-        categoriesApi = new CategoriesApi(context.adminRequest());
-        salesApi = new SalesApi(context.adminRequest());
+        plantApi = new PlantApi(context.adminRequest());
+        categoryApi = new CategoryApi(context.adminRequest());
+        saleApi = new SaleApi(context.adminRequest());
     }
 
     /** Remembers which sales exist before the test, so that only the sales of the test are removed. */
@@ -38,10 +38,10 @@ public class ShopData {
     }
 
     public void deleteSalesOfThisTest() {
-        for (JsonElement sale : SalesJson.content(ok(salesApi.newestSales(LARGEST_PAGE)))) {
+        for (JsonElement sale : SalesJson.content(ok(saleApi.newest(LARGEST_PAGE)))) {
             long saleId = sale.getAsJsonObject().get("id").getAsLong();
             if (saleId > newestSaleAtStart) {
-                ok(salesApi.deleteSale(saleId));
+                ok(saleApi.delete(saleId));
             }
         }
     }
@@ -51,16 +51,16 @@ public class ShopData {
     }
 
     public int numberOfSales() {
-        return SalesJson.data(ok(salesApi.newestSales(1))).get("totalElements").getAsInt();
+        return SalesJson.data(ok(saleApi.newest(1))).get("totalElements").getAsInt();
     }
 
     /** Creates the plant, or gives the existing plant this price and quantity. */
     public void setPlant(String name, BigDecimal price, int quantity) {
         JsonObject plant = findPlant(name);
         if (plant == null) {
-            ok(plantsApi.createPlant(name, anySubCategory(), price, quantity));
+            ok(plantApi.create(name, anySubCategory(), price, quantity));
         } else {
-            ok(plantsApi.updatePlant(plant.get("id").getAsLong(), name,
+            ok(plantApi.update(plant.get("id").getAsLong(), name,
                     plant.get("categoryId").getAsLong(), price, quantity));
         }
     }
@@ -79,11 +79,11 @@ public class ShopData {
         if (plant == null) {
             throw new IllegalStateException("The plant \"" + name + "\" does not exist");
         }
-        return SalesJson.data(ok(plantsApi.getPlant(plant.get("id").getAsLong())));
+        return SalesJson.data(ok(plantApi.get(plant.get("id").getAsLong())));
     }
 
     private JsonObject findPlant(String name) {
-        for (JsonElement element : SalesJson.content(ok(plantsApi.searchPlants(name)))) {
+        for (JsonElement element : SalesJson.content(ok(plantApi.search(name)))) {
             JsonObject plant = element.getAsJsonObject();
             if (plant.get("name").getAsString().equalsIgnoreCase(name)) {
                 return plant;
@@ -93,16 +93,16 @@ public class ShopData {
     }
 
     private long anySubCategory() {
-        JsonArray subCategories = Json.body(ok(categoriesApi.subCategories())).getAsJsonArray("data");
+        JsonArray subCategories = Json.body(ok(categoryApi.subCategories())).getAsJsonArray("data");
         if (!subCategories.isEmpty()) {
             return subCategories.get(0).getAsJsonObject().get("id").getAsLong();
         }
-        long mainCategory = idOf(categoriesApi.createMainCategory("Indoor"));
-        return idOf(categoriesApi.createSubCategory("Herbs", mainCategory));
+        long mainCategory = idOf(categoryApi.create("Indoor", null));
+        return idOf(categoryApi.create("Herbs", mainCategory));
     }
 
     private long newestSaleId() {
-        JsonArray newest = SalesJson.content(ok(salesApi.newestSales(1)));
+        JsonArray newest = SalesJson.content(ok(saleApi.newest(1)));
         return newest.isEmpty() ? 0 : newest.get(0).getAsJsonObject().get("id").getAsLong();
     }
 
