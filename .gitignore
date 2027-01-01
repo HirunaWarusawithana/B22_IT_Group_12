@@ -41,3 +41,7 @@ build/
 ###  QA Training App ###
 .idea/
 app/application.yml
+
+### Allure ###
+allure-results/
+allure-report/
