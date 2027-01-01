@@ -7,7 +7,7 @@ Feature: Plant catalog
     Then the plant <plant> has the <colour> badge <badge>
     And the Buy button of <plant> is <button>
 
-    @known-bug
+    @known-bug @M5-BUG-001
     Examples:
       | id       | plant             | quantity | colour | badge          | button   |
       | M5-UI-07 | "Test Plant Zero" | 0        | red    | "Out of Stock" | disabled |

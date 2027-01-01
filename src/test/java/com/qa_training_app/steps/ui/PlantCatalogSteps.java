@@ -13,7 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** The Java code behind plants.feature. */
+/** Step definitions for the Plant Catalog page (SRS 7.3). */
 public class PlantCatalogSteps {
 
     private final TestContext context;
@@ -25,7 +25,7 @@ public class PlantCatalogSteps {
 
     @Given("I am on the plant catalog as a guest")
     public void openCatalog() {
-        catalogPage = new PlantCatalogPage(context.page); // every test starts logged out
+        catalogPage = new PlantCatalogPage(context.page);
         catalogPage.open();
     }
 

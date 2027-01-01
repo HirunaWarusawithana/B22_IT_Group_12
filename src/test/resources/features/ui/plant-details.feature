@@ -5,6 +5,7 @@ Feature: Plant details
   Scenario: M5-UI-13 A plant id of 0 shows "Plant not found"
     When I open the plant details page with the id 0
     Then the details page shows "Plant not found" and no plant details
+    And the details page shows the text "The plant may have been removed or the link is incorrect."
 
   Scenario Outline: <id> The details of a plant with quantity <quantity> show the <colour> badge <badge>
     Given I am on the plant catalog as a guest

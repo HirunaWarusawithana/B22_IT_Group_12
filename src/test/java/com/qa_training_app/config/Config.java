@@ -5,7 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Properties;
 
-/** Reads config.properties once, so no test contains a fixed address or setting. */
+/** Provides access to the settings in {@code config.properties}. */
 public final class Config {
 
     private static final Properties FILE = load();
@@ -25,7 +25,7 @@ public final class Config {
         return Integer.parseInt(get("timeout.seconds"));
     }
 
-    /** A value typed in the command line, such as -Dheadless=true, wins over the file. */
+    /** System properties ({@code -Dkey=value}) override the file, so CI can change settings without editing it. */
     private static String get(String key) {
         String value = System.getProperty(key, FILE.getProperty(key));
         if (value == null) {

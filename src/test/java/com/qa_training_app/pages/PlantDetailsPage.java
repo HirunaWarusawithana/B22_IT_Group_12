@@ -9,7 +9,7 @@ import com.qa_training_app.utils.Colours;
 
 import java.util.regex.Pattern;
 
-/** The Plant Details page. */
+/** Page object for the Plant Details page ({@code /client/plants/{id}}). */
 public class PlantDetailsPage {
 
     private static final String PATH = "/client/plants/";
@@ -25,23 +25,22 @@ public class PlantDetailsPage {
         page.navigate(PATH + plantId);
     }
 
-    /** Waits for the plant's name in the heading. Returns false if it never appears. */
     public boolean showsPlant(String plantName) {
         return appears(page.getByRole(AriaRole.HEADING,
                 new Page.GetByRoleOptions().setName(plantName).setExact(true)));
     }
 
-    /** Waits for a message. Returns false if it never appears. */
     public boolean showsMessage(String text) {
         return appears(page.getByText(text));
     }
 
-    /** True if the page shows a stock badge or a Buy button. */
+    /** Ignores hidden elements, which stay in the DOM when the plant is not found. */
     public boolean showsPlantDetails() {
-        return page.getByText(ANY_BADGE).count() > 0 || buyButton().count() > 0;
+        Locator.FilterOptions visible = new Locator.FilterOptions().setVisible(true);
+        return page.getByText(ANY_BADGE).filter(visible).count() > 0
+                || buyButton().filter(visible).count() > 0;
     }
 
-    /** True if the page has a badge with exactly this text. */
     public boolean showsBadge(String badgeText) {
         return badge(badgeText).count() > 0;
     }
@@ -50,7 +49,6 @@ public class PlantDetailsPage {
         return Colours.nameOf(badge(badgeText).first());
     }
 
-    /** Returns "enabled" or "disabled". */
     public String getBuyButtonState() {
         return Buttons.stateOf(buyButton());
     }

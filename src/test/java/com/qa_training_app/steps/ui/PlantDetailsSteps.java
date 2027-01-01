@@ -7,7 +7,7 @@ import com.qa_training_app.utils.TestContext;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-/** The Java code behind plant-details.feature. */
+/** Step definitions for the Plant Details page (SRS 7.4). */
 public class PlantDetailsSteps {
 
     private final TestContext context;
@@ -34,6 +34,11 @@ public class PlantDetailsSteps {
     public void checkNotFound(String message) {
         Check.isTrue(detailsPage.showsMessage(message), "Message not shown: " + message);
         Check.isTrue(!detailsPage.showsPlantDetails(), "The page still shows plant details");
+    }
+
+    @Then("the details page shows the text {string}")
+    public void checkText(String text) {
+        Check.isTrue(detailsPage.showsMessage(text), "Text not shown: " + text);
     }
 
     @Then("the details page shows the {word} badge {string}")

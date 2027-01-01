@@ -14,11 +14,11 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The Plant Catalog page. */
+/** Page object for the Plant Catalog page ({@code /client/plants}). */
 public class PlantCatalogPage {
 
     private static final String PATH = "/client/plants";
-    private static final Pattern PRICE = Pattern.compile("(?m)^\\s*([\\d,]+\\.\\d{2})\\s*$"); // like 28.50
+    private static final Pattern PRICE = Pattern.compile("(?m)^\\s*([\\d,]+\\.\\d{2})\\s*$");
 
     private final Page page;
 
@@ -26,30 +26,27 @@ public class PlantCatalogPage {
         this.page = page;
     }
 
-    /** Opens the page and waits until the plants are shown. */
     public void open() {
         page.navigate(PATH);
         allCards().first().waitFor();
     }
 
-    /** Uses the search box, so it doesn't matter which page the plant is on. */
     public void search(String plantName) {
         page.getByPlaceholder("Plant name").fill(plantName);
         doAndWaitForResults(() -> page.getByRole(AriaRole.BUTTON,
                 new Page.GetByRoleOptions().setName("Search")).click());
     }
 
-    /** The SRS says the filter applies immediately, so Search is not clicked. */
+    /** Applies immediately, without the Search button (SRS 7.3). */
     public void filterByCategory(String category) {
         doAndWaitForResults(() -> categoryFilter().selectOption(new SelectOption().setLabel(category)));
     }
 
-    /** The SRS says the sorting applies immediately, so Search is not clicked. */
+    /** Applies immediately, without the Search button (SRS 7.3). */
     public void sortBy(String option) {
         doAndWaitForResults(() -> sortList().selectOption(new SelectOption().setLabel(option)));
     }
 
-    /** True if the filter lists the main category, followed by its sub-category. */
     public boolean categoryFilterLists(String mainCategory, String subCategory) {
         String names = (String) categoryFilter().evaluate(
                 "e => [...e.querySelectorAll('optgroup, option')].map(o => o.label).join('|')");
@@ -65,7 +62,7 @@ public class PlantCatalogPage {
         }
     }
 
-    /** The names on the current page. The name is the first line of each card. */
+    /** Reads the current page only. The name is the first line of each card. */
     public List<String> getPlantNames() {
         List<String> names = new ArrayList<>();
         for (String cardText : allCards().allInnerTexts()) {
@@ -74,12 +71,12 @@ public class PlantCatalogPage {
         return names;
     }
 
-    /** The prices on every page, in the order they are shown. */
+    /** Reads the prices from every page, in display order. */
     public List<BigDecimal> getAllPrices() {
         List<BigDecimal> prices = new ArrayList<>(getPricesOnThisPage());
         int number = 2;
         while (pageLink(number).count() > 0) {
-            int firstPlant = prices.size() + 1; // page 2 should start at plant 13
+            int firstPlant = prices.size() + 1;
             pageLink(number).first().click();
             page.getByText(Pattern.compile("Showing\\s+" + firstPlant + "\\D")).first().waitFor();
             prices.addAll(getPricesOnThisPage());
@@ -88,7 +85,6 @@ public class PlantCatalogPage {
         return prices;
     }
 
-    /** Waits for the plant. Returns false if it is not on the page. */
     public boolean showsPlant(String plantName) {
         try {
             card(plantName).waitFor();
@@ -98,7 +94,6 @@ public class PlantCatalogPage {
         }
     }
 
-    /** True if the plant has a badge with exactly this text. */
     public boolean showsBadge(String plantName, String badgeText) {
         return badge(plantName, badgeText).count() == 1;
     }
@@ -107,12 +102,10 @@ public class PlantCatalogPage {
         return Colours.nameOf(badge(plantName, badgeText));
     }
 
-    /** Returns "enabled" or "disabled". */
     public String getBuyButtonState(String plantName) {
         return Buttons.stateOf(buyButton(plantName));
     }
 
-    /** Clicks the plant's name, which opens its details page. */
     public void openDetails(String plantName) {
         card(plantName).getByText(plantName, new Locator.GetByTextOptions().setExact(true)).click();
     }
@@ -128,7 +121,7 @@ public class PlantCatalogPage {
         return prices;
     }
 
-    /** Does something that changes the list, then waits until the new plants are shown. */
+    /** Waits until the list differs from its previous content, because results load asynchronously. */
     private void doAndWaitForResults(Runnable action) {
         List<String> before = allCards().allInnerTexts();
         action.run();
@@ -152,13 +145,12 @@ public class PlantCatalogPage {
                 .setHasText(Pattern.compile("^\\s*" + number + "\\s*$")));
     }
 
-    /** Every plant card on the current page. */
     private Locator allCards() {
         return page.locator(".card").filter(new Locator.FilterOptions().setHas(
                 page.locator("button, a").filter(new Locator.FilterOptions().setHasText(Buttons.BUY))));
     }
 
-    /** The smallest box on the page that holds both the plant's name and a Buy button. */
+    /** The innermost element that contains both the plant name and a Buy button. */
     private Locator card(String plantName) {
         Locator anyBuyButton = page.locator("button, a")
                 .filter(new Locator.FilterOptions().setHasText(Buttons.BUY));

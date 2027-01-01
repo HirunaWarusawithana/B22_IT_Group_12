@@ -8,14 +8,14 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-/** The Java code behind register.feature. */
+/** Step definitions for client registration (SRS 7.2). */
 public class RegisterSteps {
 
     private static final String VALID_NAME = "John Perera";
     private static final String VALID_PASSWORD = "Secret@123";
     private static final String SUCCESS_MESSAGE = "Registration successful. Please log in.";
 
-    // Cucumber creates this class again for every scenario, so each one gets a new username
+    // Unique per scenario, because Cucumber creates a new instance for each one
     private final String username = "john_" + System.currentTimeMillis();
     private final String email = username + "@example.com";
 
@@ -76,7 +76,7 @@ public class RegisterSteps {
         Check.isTrue(registerPage.errorIsRed(text), "The error is not red");
     }
 
-    /** The same username can only be registered now if the first attempt saved nothing. */
+    /** Registers again with the same username and email, which succeeds only if the rejected attempt saved nothing. */
     @Then("no account was created")
     public void checkNoAccount() {
         registerPage.open();

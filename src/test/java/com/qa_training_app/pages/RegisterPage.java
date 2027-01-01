@@ -8,7 +8,7 @@ import com.microsoft.playwright.options.BoundingBox;
 
 import java.util.regex.Pattern;
 
-/** The "Create an account" page. */
+/** Page object for the Registration page ({@code /client/register}). */
 public class RegisterPage {
 
     private static final String PATH = "/client/register";
@@ -26,7 +26,7 @@ public class RegisterPage {
         fullName = page.getByLabel("Full Name");
         email = page.getByLabel("Email");
         username = page.getByLabel("Username");
-        password = page.getByLabel(Pattern.compile("^\\s*Password")); // not "Confirm Password"
+        password = page.getByLabel(Pattern.compile("^\\s*Password")); // excludes "Confirm Password"
         confirmPassword = page.getByLabel("Confirm Password");
         registerButton = page.getByRole(AriaRole.BUTTON,
                 new Page.GetByRoleOptions().setName("Register").setExact(true));
@@ -55,7 +55,6 @@ public class RegisterPage {
         confirmPassword.fill(confirm);
     }
 
-    /** Replaces the value of one field, such as "Email". */
     public void fillField(String fieldName, String value) {
         field(fieldName).fill(value);
     }
@@ -64,7 +63,6 @@ public class RegisterPage {
         registerButton.click();
     }
 
-    /** Waits for an error message. Returns false if it never appears. */
     public boolean showsError(String text) {
         try {
             error(text).waitFor();
@@ -74,7 +72,7 @@ public class RegisterPage {
         }
     }
 
-    /** True if the error is directly under the given field (within 100 pixels). */
+    /** Checks by position: the error must start within 100 px below the field. */
     public boolean errorIsBelow(String text, String fieldName) {
         BoundingBox fieldBox = field(fieldName).boundingBox();
         BoundingBox errorBox = error(text).boundingBox();
@@ -82,9 +80,9 @@ public class RegisterPage {
         return gap > -1 && gap < 100;
     }
 
-    /** True if the error text is mostly red. */
+    /** Checks that red dominates the text colour, so any shade of red is accepted. */
     public boolean errorIsRed(String text) {
-        String color = (String) error(text).evaluate("e => getComputedStyle(e).color"); // like rgb(220, 53, 69)
+        String color = (String) error(text).evaluate("e => getComputedStyle(e).color");
         String[] rgb = color.replaceAll("[^0-9,]", "").split(",");
         int red = Integer.parseInt(rgb[0]);
         int green = Integer.parseInt(rgb[1]);
@@ -96,7 +94,6 @@ public class RegisterPage {
         return page.getByText(text).first();
     }
 
-    /** Turns a field name from the feature file into the box on the page. */
     private Locator field(String name) {
         return switch (name) {
             case "Full Name" -> fullName;
