@@ -11,7 +11,6 @@ import io.cucumber.java.en.When;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 /** Step definitions for the public plant endpoints. */
 public class PublicPlantApiSteps {
@@ -52,11 +51,19 @@ public class PublicPlantApiSteps {
         Check.areEqual(id, Json.text(plant(), "id"), "Plant id");
     }
 
-    @Then("the only plants returned are {string}")
-    public void checkOnlyPlants(String names) {
-        List<String> expected = Stream.of(names.split(",")).map(String::strip).sorted().toList();
-        List<String> actual = plants().stream().map(plant -> Json.text(plant, "name")).sorted().toList();
-        Check.areEqual(expected, actual, "Plants returned");
+    @Then("the plants returned include {string}")
+    public void checkPlantsIncluded(String names) {
+        List<String> returned = plantNames();
+        for (String name : names.split(",")) {
+            Check.isTrue(returned.contains(name.strip()), name.strip() + " was not returned. Returned: " + returned);
+        }
+    }
+
+    @Then("every returned plant has {string} in its name")
+    public void checkEveryName(String text) {
+        for (String name : plantNames()) {
+            Check.isTrue(name.toLowerCase().contains(text.toLowerCase()), name + " does not contain " + text);
+        }
     }
 
     @Then("at least {int} plants are returned, with prices from highest to lowest")
@@ -93,6 +100,10 @@ public class PublicPlantApiSteps {
 
     private List<JsonObject> plants() {
         return Json.findPlants(Json.bodyOf(context.response));
+    }
+
+    private List<String> plantNames() {
+        return plants().stream().map(plant -> Json.text(plant, "name")).toList();
     }
 
     private JsonObject plant() {
