@@ -14,7 +14,11 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
-/** Starts the jar in the "app" folder before the tests and stops it afterwards. */
+/**
+ * Starts and stops the application under test.
+ *
+ * <p>An instance that is already running is reused and left running.
+ */
 public final class AppServer {
 
     private static final String BASE_URL = Config.baseUrl();
@@ -36,7 +40,7 @@ public final class AppServer {
         Files.createDirectories(LOG_FILE.getParent());
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
 
-        // Same as typing "java -jar <your jar>" inside the app folder
+        // Runs inside the app folder so that Spring Boot finds application.yml
         process = new ProcessBuilder(java, "-jar", findJar().toString())
                 .directory(APP_FOLDER.toFile())
                 .redirectErrorStream(true)
@@ -88,7 +92,7 @@ public final class AppServer {
         }
     }
 
-    /** True as soon as the address answers, whatever the answer is. */
+    /** Any HTTP response counts, because the root path returns 404. */
     private static boolean isUp() throws InterruptedException {
         try {
             HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
